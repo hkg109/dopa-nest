@@ -6,10 +6,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.dopanest.app.nest.readCode
+import com.dopanest.app.nest.toCode
+import com.dopanest.app.tracking.DayLog
+import com.dopanest.app.tracking.Goals
 import kotlinx.coroutines.flow.first
 
 // 저장 파일이 깨지면 앱이 안 켜지는 대신 처음부터 시작한다.
@@ -28,8 +33,19 @@ class AppStorage(private val context: Context) {
 
 private val Hatched = booleanPreferencesKey("hatched")
 private val PetName = stringPreferencesKey("pet_name")
+private val MyId = stringPreferencesKey("my_id")
+private val Friends = stringPreferencesKey("friends")
 private val Stars = intPreferencesKey("stars")
 private val Owned = stringSetPreferencesKey("owned")
+private val Score = intPreferencesKey("score")
+private val WeekChange = intPreferencesKey("week_change")
+private val PhoneGoal = intPreferencesKey("phone_goal")
+private val SleepGoal = intPreferencesKey("sleep_goal")
+private val History = stringPreferencesKey("history")
+private val WeekDays = intPreferencesKey("week_days")
+private val Impulses = intPreferencesKey("impulses")
+private val BornDay = longPreferencesKey("born_day")
+private val LastDay = longPreferencesKey("last_day")
 private val Species = stringPreferencesKey("species")
 private val EyeStage = intPreferencesKey("eye_stage")
 private val LoadStage = intPreferencesKey("load_stage")
@@ -42,8 +58,19 @@ private val Bandage = booleanPreferencesKey("bandage")
 internal fun AppState.toPreferences(): Preferences = mutablePreferencesOf(
     Hatched to hatched,
     PetName to petName,
+    MyId to myId,
+    Friends to friends.joinToString("\n") { it.toCode() },
     Stars to stars,
     Owned to owned,
+    Score to score,
+    WeekChange to weekChange,
+    LastDay to lastDay,
+    BornDay to bornDay,
+    PhoneGoal to goals.phoneMinutes,
+    SleepGoal to goals.sleepMinutes,
+    History to history.joinToString("\n") { "${it.day} ${it.record.phoneMinutes} ${it.record.impulseCount} ${it.record.sleepMinutes}" },
+    WeekDays to weekDays,
+    Impulses to impulses,
     Species to pet.species,
     EyeStage to pet.eyeStage,
     LoadStage to pet.loadStage,
@@ -60,8 +87,21 @@ internal fun Preferences.toAppState(): AppState {
         screen = if (hatched) Screen.Nest else Screen.Intro,
         hatched = hatched,
         petName = this[PetName] ?: default.petName,
+        myId = this[MyId].orEmpty(),
+        friends = this[Friends].orEmpty().lines().mapNotNull(::readCode),
         stars = this[Stars] ?: default.stars,
         owned = this[Owned] ?: default.owned,
+        score = this[Score] ?: default.score,
+        weekChange = this[WeekChange] ?: default.weekChange,
+        lastDay = this[LastDay] ?: default.lastDay,
+        bornDay = this[BornDay] ?: default.bornDay,
+        goals = Goals(this[PhoneGoal] ?: default.goals.phoneMinutes, this[SleepGoal] ?: default.goals.sleepMinutes),
+        history = this[History].orEmpty().lines().filter { it.isNotEmpty() }.map { line ->
+            val (day, phone, impulse, sleep) = line.split(" ")
+            DayLog(day.toLong(), DailyRecord(phone.toInt(), impulse.toInt(), sleep.toInt()))
+        },
+        weekDays = this[WeekDays] ?: default.weekDays,
+        impulses = this[Impulses] ?: default.impulses,
         pet = PetState(
             species = this[Species] ?: default.pet.species,
             eyeStage = this[EyeStage] ?: default.pet.eyeStage,

@@ -1,21 +1,171 @@
 package com.dopanest.app.nest
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dopanest.app.core.BlankScreen
+import com.dopanest.app.R
+import com.dopanest.app.core.Background
+import com.dopanest.app.core.Confetti
+import com.dopanest.app.core.Gold
+import com.dopanest.app.core.Label
+import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.PetState
+import com.dopanest.app.core.Plate
+import com.dopanest.app.core.SubInk
+import com.dopanest.app.core.Title
+import com.dopanest.app.core.painted
+import com.dopanest.app.core.worn
 import com.dopanest.app.pet.PetView
+import com.dopanest.app.shop.BestHatId
+import com.dopanest.app.shop.toggled
+import com.dopanest.app.talk.SpeechBubble
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 
-/** DP-8 베스트·워스트 발표. [myWeekChange]는 7일 점수 변화의 합이며 화면에 숫자로 보여주지 않는다. */
+private val BestColor = Color(0xFF94600A)
+private val WorstColor = Color(0xFFB3271D)
+
+/** DP-8 주간 재판. 7일 점수 변화로 정하지만 숫자는 보여주지 않는다. */
 @Composable
-fun WeekResultScreen(myPet: PetState, myWeekChange: Int, onHitWorst: () -> Unit, onDone: () -> Unit) {
-    BlankScreen("베스트·워스트 발표 (DP-8)") {
-        PetView(myPet, Modifier.size(200.dp))
-        Button(onClick = onHitWorst) { Text("워스트 때리기") }
-        Button(onClick = onDone) { Text("둥지로") }
+fun WeekResultScreen(me: Member, friends: List<Member>, onHitWorst: () -> Unit, onDone: () -> Unit) {
+    val result = remember { weekResult(me, friends) }
+    var reward by remember { mutableStateOf(false) }
+    if (reward) BestReward(result.best.pet, onDone) else Trial(result, onHitWorst, onReward = { reward = true }, onDone)
+}
+
+@Composable
+private fun Trial(result: WeekResult, onHitWorst: () -> Unit, onReward: () -> Unit, onDone: () -> Unit) {
+    var judged by remember { mutableStateOf(false) }
+    val rise = remember { Animatable(1f) }
+    val bang = remember { Animatable(0f) }
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(Unit) {
+        delay(700)
+        // 땅! 땅! 땅!
+        repeat(3) {
+            bang.snapTo(1f)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            bang.animateTo(0f, tween(380))
+        }
+        judged = true
+        rise.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val u = maxWidth / 390
+        Background(R.drawable.nest_bg_trial)
+        Image(
+            painterResource(R.drawable.nest_trial_back), null,
+            Modifier.size(u * 390, u * 600).graphicsLayer {
+                val b = bang.value
+                translationX = sin(b * 40f) * b * 9.dp.toPx()
+                translationY = cos(b * 50f) * b * 7.dp.toPx()
+                scaleX = 1f + b * 0.05f
+                scaleY = scaleX
+            },
+        )
+        if (judged) {
+            Defendant(result.best.pet, u, -24, rise.value)
+            result.worst?.let { Defendant(it.pet, u, 175, rise.value) }
+        }
+        Image(painterResource(R.drawable.nest_trial_front), null, Modifier.size(u * 390, u * 600))
+        if (judged && result.best.isMe) Confetti()
+        if (judged) {
+            Sign("베스트", BestColor, -4f, Modifier.offset(u * 46, u * 492))
+            if (result.worst != null) Sign("워스트", WorstColor, 7f, Modifier.offset(u * 254, u * 492))
+        }
+        Title("주간 재판", top = 44.dp, color = Color.White)
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().painted(Plate.Sheet, 28.dp).navigationBarsPadding()
+                .heightIn(min = maxHeight - u * 600).padding(20.dp),
+            verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (!judged) {
+                Label("판결을 준비하고 있습니다", 20, Modifier.padding(top = 30.dp))
+            } else {
+                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+                    Verdict("베스트 ${result.best.name}", result.best.pet.bestReason, BestColor, Modifier.weight(1f))
+                    val worst = result.worst
+                    if (worst != null) Verdict("워스트 ${worst.name}", worst.pet.worstReason, WorstColor, Modifier.weight(1f))
+                    else Verdict("워스트 없음", "모두가 목표를\n달성한 한 주", SubInk, Modifier.weight(1f))
+                }
+                when {
+                    result.worst?.isMe == true -> PaintButton("벌칙 받기", onHitWorst, Modifier.fillMaxWidth())
+                    result.best.isMe -> PaintButton("보상 받기", onReward, Modifier.fillMaxWidth())
+                    else -> PaintButton("확인", onDone, Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Defendant(pet: PetState, u: Dp, x: Int, rise: Float) =
+    PetView(pet, Modifier.offset(u * x, u * 251 + u * 130 * rise).size(u * 238))
+
+@Composable
+private fun Sign(text: String, color: Color, angle: Float, modifier: Modifier) = Box(
+    modifier.rotate(angle).painted(Plate.White, 8.dp, color).padding(16.dp, 5.dp),
+) { Label(text, 22, color = color) }
+
+@Composable
+private fun Verdict(title: String, reason: String, color: Color, modifier: Modifier) =
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Label(title, 23, color = color)
+        Label(reason, 17, Modifier.padding(top = 8.dp))
+    }
+
+@Composable
+private fun BestReward(pet: PetState, onDone: () -> Unit) {
+    val pop = remember { Animatable(0.4f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
+    Box(Modifier.fillMaxSize()) {
+        Background(R.drawable.nest_bg_trial)
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp, 64.dp, 24.dp, 0.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Label("주간 베스트", 32, color = Color.White)
+            Label("한정 아이템 도깨비 감투를 획득했습니다", 18, color = Gold)
+            SpeechBubble("봤지? 다 네 덕분이야!", Modifier.fillMaxWidth())
+        }
+        NestPet(
+            (if (BestHatId in pet.worn) pet else pet.toggled(BestHatId)).copy(bandage = false),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp).fillMaxWidth()
+                .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+        )
+        Confetti()
+        PaintButton("확인", onDone, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp, 18.dp).fillMaxWidth())
     }
 }

@@ -10,4 +10,28 @@ data class PetState(
     val itemId: String? = null,
     val mood: Int = 2,
     val bandage: Boolean = false,
+    /** 성장 단계 0(유아기)~3(성체). 함께 지낸 날수로만 정하고 점수와는 상관없다. */
+    val growth: Int = 3,
 )
+
+/** 성장 단계의 이름과 시작하는 날 [가정] */
+enum class Growth(val label: String, val fromDay: Int) { Baby("유아기", 0), Child("아동기", 3), Teen("청소년기", 7), Adult("성체", 14) }
+
+fun growthOf(days: Int) = Growth.entries.last { days >= it.fromDay || it == Growth.Baby }
+
+val PetState.growthName get() = Growth.entries[growth].label
+
+/** 착용한 아이템들. itemId 하나에 쉼표로 이어 적는다. 예: "ribbon,wings" */
+val PetState.worn: Set<String> get() = itemId?.split(",")?.toSet().orEmpty()
+
+fun PetState.wearing(items: Set<String>) = copy(itemId = items.joinToString(",").ifEmpty { null })
+
+/** 친구에게도 보여주는 말. 점수 대신 전체 모습만 알려준다. */
+val PetState.look: String
+    get() = when (mood) {
+        0 -> "도파민에 홀린 요괴"
+        1 -> "못생긴 요괴"
+        2 -> "평범한 요괴"
+        3 -> "예쁜 요괴"
+        else -> "반짝이는 요괴"
+    }

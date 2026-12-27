@@ -3,13 +3,36 @@ package com.dopanest.app.core
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dopanest.app.hit.DuckId
+import com.dopanest.app.nest.MaxFriends
+import com.dopanest.app.nest.Member
+import com.dopanest.app.nest.adding
+import com.dopanest.app.nest.exampleFriends
+import com.dopanest.app.nest.readCode
+import com.dopanest.app.nest.weekResult
+import com.dopanest.app.shop.BestHatId
+import com.dopanest.app.shop.UndoId
+import com.dopanest.app.shop.goods
+import com.dopanest.app.shop.toggled
+import com.dopanest.app.tracking.DayLog
+import com.dopanest.app.tracking.Goals
+import com.dopanest.app.tracking.KeptDays
+import com.dopanest.app.tracking.Usage
+import com.dopanest.app.tracking.calculateDay
+import com.dopanest.app.tracking.with
+import java.time.DayOfWeek.MONDAY
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters.previousOrSame
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-enum class Screen { Intro, Nest, WeekResult, Hit, Shop, Demo }
+enum class Screen { Intro, Goal, Shop, Friends, Nest, Island, My, Records, Closet, Report, WeekResult, Hit, Demo }
 
 /** [screen]을 뺀 나머지 값은 폰에 저장된다. 값을 추가하면 AppStorage.kt에도 추가한다. */
 data class AppState(
@@ -17,11 +40,102 @@ data class AppState(
     val hatched: Boolean = false,
     val pet: PetState = PetState(species = "blue"),
     val petName: String = "",
+    /** 초대 코드에서 나를 알아보는 번호. 부화할 때 만든다. */
+    val myId: String = "",
+    val friends: List<Member> = emptyList(),
     val stars: Int = 500,
-    val owned: Set<String> = emptySet(),
-)
+    val owned: Set<String> = setOf(DuckId),
+    /** 내부 점수. 화면에 숫자로 보여주지 않는다. */
+    val score: Int = 50,
+    val weekChange: Int = 0,
+    /** 마지막으로 하루를 계산한 날짜(LocalDate.toEpochDay). 하루에 두 번 계산하지 않게 한다. */
+    val lastDay: Long = 0,
+    /** 부화한 날(LocalDate.toEpochDay) */
+    val bornDay: Long = 0,
+    val goals: Goals = Goals(),
+    val history: List<DayLog> = emptyList(),
+    /** 이번 주에 계산한 날 수. 주간 리포트가 며칠을 볼지 정한다. */
+    val weekDays: Int = 0,
+    /** 오늘 직접 기록한 충동 소비 */
+    val impulses: Int = 0,
+    /** 오늘 지금까지의 기록. 앱을 열 때마다 새로 재므로 저장하지 않는다. */
+    val today: DailyRecord? = null,
+) {
+    val me get() = Member(myId, petName, pet, weekChange, isMe = true)
+}
 
-// DP-11에서 점수와 마지막 계산 날짜도 여기에 추가한다.
+/** 함께 지낸 날수. 시연으로 날짜를 넘기면 그만큼 더 지난 것으로 친다. */
+fun AppState.daysTogether(today: LocalDate): Int = (maxOf(today.toEpochDay(), (history.lastOrNull()?.day ?: 0) + 1) - bornDay).toInt().coerceAtLeast(0)
+
+/** 지낸 날수에 맞게 자란 모습으로 바꾼다. */
+internal fun AppState.grown(today: LocalDate): AppState = if (!hatched) this else copy(pet = pet.copy(growth = growthOf(daysTogether(today)).ordinal))
+
+/** 하루 기록으로 점수와 모습을 바꾼다. 하루 목표를 모두 지키면 혹이 사라진다. */
+internal fun AppState.afterDay(record: DailyRecord, date: Long): AppState {
+    val day = calculateDay(score, record, goals)
+    val perfect = day.eyeStage + day.loadStage + day.bodyStage == 0
+    return copy(
+        score = day.score,
+        weekChange = weekChange + day.change,
+        weekDays = weekDays + 1,
+        history = history.with(DayLog(date, record)),
+        pet = pet.copy(
+            eyeStage = day.eyeStage, loadStage = day.loadStage, bodyStage = day.bodyStage,
+            mood = day.mood, bumps = if (perfect) 0 else pet.bumps,
+        ),
+    )
+}
+
+/**
+ * 앱을 열 때 [records]에서 아직 계산하지 않은 날을 하나씩 계산한다. 며칠 만에 열어도 빠진 날이 채워진다.
+ * 월요일을 만나면 멈추고 주간 리포트를 연다. 나머지 날은 리포트를 닫은 뒤에 이어서 계산한다.
+ */
+internal fun AppState.afterOpening(today: LocalDate, records: Map<LocalDate, DailyRecord>): AppState {
+    if (!hatched || screen != Screen.Nest) return this
+    // 리포트를 보기 전에 앱이 꺼졌으면 다시 연다.
+    val monday = LocalDate.ofEpochDay(lastDay).with(previousOrSame(MONDAY)).toEpochDay()
+    if (weekDays > 0 && history.isNotEmpty() && history.last().day < monday) return copy(screen = Screen.Report)
+    if (records.isEmpty()) return this
+    val end = today.toEpochDay()
+    val start = if (lastDay == 0L) end else lastDay
+    // 요괴를 만나기 전의 기록은 비교에만 쓰고, 요괴 모습에는 영향을 주지 않는다.
+    val past = records.filterKeys { it.toEpochDay() < start && history.none { log -> log.day == it.toEpochDay() } }
+    var next = copy(lastDay = maxOf(start, end), history = past.entries.fold(history) { logs, (day, record) -> logs.with(DayLog(day.toEpochDay(), record)) })
+    for (day in maxOf(start, end - 7) until end) {
+        val record = records[LocalDate.ofEpochDay(day)]
+        if (record != null) next = next.afterDay(record.copy(impulseCount = if (day == end - 1) impulses else 0), day)
+        if (day == end - 1) next = next.copy(impulses = 0)
+        if (LocalDate.ofEpochDay(day + 1).dayOfWeek == MONDAY && next.weekDays > 0) return next.copy(lastDay = day + 1, screen = Screen.Report)
+    }
+    return next
+}
+
+/** 한 주를 끝낸다. 내가 베스트면 한정 아이템을 받아 바로 입는다. */
+internal fun AppState.afterWeek(): AppState {
+    val best = friends.isNotEmpty() && weekResult(me, friends).best.isMe
+    val fresh = pet.copy(bandage = false)
+    return copy(
+        weekChange = 0,
+        weekDays = 0,
+        owned = if (best) owned + BestHatId else owned,
+        pet = if (best && BestHatId !in pet.worn) fresh.toggled(BestHatId) else fresh,
+    )
+}
+
+/** 별이 모자라거나 이미 가졌으면 아무 일도 없다. 되돌리기는 모습만 바꾸고 점수는 그대로 둔다. */
+internal fun AppState.afterBuying(itemId: String): AppState {
+    val item = goods.first { it.id == itemId }
+    if (stars < item.price || itemId in owned) return this
+    if (itemId == UndoId) {
+        if (pet.bandage) return this
+        return copy(stars = stars - item.price, pet = PetState(pet.species, itemId = pet.itemId, bandage = true))
+    }
+    return copy(stars = stars - item.price, owned = owned + itemId)
+}
+
+/** 헷갈리는 글자 없이 만든 여덟 자리 번호 */
+internal fun newId() = List(8) { "abcdefghjkmnpqrstuvwxyz23456789".random() }.joinToString("")
+
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val storage = AppStorage(application)
     private val _state = MutableStateFlow<AppState?>(null)
@@ -31,22 +145,90 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            _state.value = storage.load()
+            val today = LocalDate.now()
+            // 번호와 생일이 생기기 전에 만든 요괴에게도 붙여준다.
+            _state.value = storage.load().let {
+                it.copy(myId = if (it.hatched) it.myId.ifEmpty(::newId) else "", bornDay = if (it.hatched && it.bornDay == 0L) today.toEpochDay() else it.bornDay)
+            }.grown(today)
             _state.filterNotNull().collect(storage::save)
         }
     }
 
-    fun goTo(screen: Screen) = change { it.copy(screen = screen) }
+    /** 앱이 화면에 나올 때마다 부른다. 사용 기록 권한이 없으면 아무 일도 없다. */
+    fun open() {
+        viewModelScope.launch {
+            val now = state.filterNotNull().first()
+            val today = LocalDate.now()
+            val (measured, records) = withContext(Dispatchers.Default) {
+                val usage = Usage(getApplication())
+                val days = (1L until KeptDays).map(today::minusDays)
+                    .filter { day -> day.toEpochDay() >= now.lastDay || now.history.none { it.day == day.toEpochDay() } }
+                usage.read(today) to days.mapNotNull { day -> usage.read(day)?.let { day to it } }.toMap()
+            }
+            change {
+                // 시연으로 날짜를 넘긴 뒤에는 입력한 기록을 그대로 보여준다.
+                val demo = (it.history.lastOrNull()?.day ?: 0) >= today.toEpochDay()
+                it.afterOpening(today, records).copy(today = it.today?.takeIf { demo } ?: measured)
+            }
+        }
+    }
+
+    fun setGoals(goals: Goals) {
+        change { it.copy(goals = goals) }
+        goTo(Screen.Nest)
+    }
+
+    /** 결제 알림(DP-12)을 만들기 전까지 충동 소비는 직접 기록한다. */
+    fun addImpulse(count: Int) = change { it.copy(impulses = (it.impulses + count).coerceIn(0, 99)) }
+
+    fun goTo(screen: Screen) {
+        change { it.copy(screen = screen) }
+        if (screen == Screen.Nest) open() // 방금 연동했으면 바로 측정한다
+    }
 
     fun hatch(species: String, name: String) = change {
-        it.copy(screen = Screen.Nest, hatched = true, pet = PetState(species = species), petName = name)
+        it.copy(screen = Screen.Goal, hatched = true, pet = PetState(species = species), petName = name, myId = newId(), lastDay = LocalDate.now().toEpochDay(), bornDay = LocalDate.now().toEpochDay())
     }
 
     fun hit() = change {
         it.copy(pet = it.pet.copy(bumps = (it.pet.bumps + 1).coerceAtMost(3)))
     }
 
+    /** 시연용. 마지막 기록의 다음 날이 지난 것으로 친다. */
+    fun passDay(record: DailyRecord) = change {
+        val date = maxOf(LocalDate.now().toEpochDay() - 1, it.history.lastOrNull()?.day ?: 0) + 1
+        it.afterDay(record, date).copy(screen = Screen.Nest, today = record, impulses = 0)
+    }
+
+    fun finishWeek(next: Screen) {
+        change { it.afterWeek().copy(screen = next) }
+        // 리포트가 월요일에서 멈춰 두었던 나머지 날을 마저 계산한다.
+        if (next == Screen.Nest) open()
+    }
+
+    fun buy(itemId: String) = change { it.afterBuying(itemId) }
+
+    fun toggle(itemId: String) = change { it.copy(pet = it.pet.toggled(itemId)) }
+
+    /** 추가했으면 null, 못 했으면 이유를 돌려준다. */
+    fun addFriend(message: String): String? {
+        val friend = readCode(message) ?: return "올바른 초대 코드가 아닙니다"
+        val now = _state.value ?: return null
+        if (friend.id == now.myId) return "내 초대 코드입니다"
+        val friends = now.friends.adding(friend) ?: return "둥지 인원이 가득 찼습니다"
+        change { it.copy(friends = friends) }
+        return null
+    }
+
+    fun removeFriend(id: String) = change { state -> state.copy(friends = state.friends.filter { it.id != id }) }
+
+    /** 발표용 예시 친구를 부르거나 돌려보낸다. */
+    fun toggleExamples() = change { state ->
+        val real = state.friends - exampleFriends.toSet()
+        state.copy(friends = if (real.size < state.friends.size) real else (real + exampleFriends).take(MaxFriends))
+    }
+
     fun reset() = change { AppState() }
 
-    private fun change(transform: (AppState) -> AppState) = _state.update { it?.let(transform) }
+    private fun change(transform: (AppState) -> AppState) = _state.update { it?.let(transform)?.grown(LocalDate.now()) }
 }

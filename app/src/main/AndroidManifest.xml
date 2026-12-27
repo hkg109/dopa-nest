@@ -7,11 +7,22 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- 도파몬과 이야기할 때 Claude에 연결한다. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- 시연용 예시 알림을 띄운다. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- DP-10 어떤 앱이 홈 화면인지 알아내 사용 시간에서 뺀다. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- 많이 쓴 앱의 이름을 알아낸다. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 
@@ -32,5 +43,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- DP-12 결제, 배달, 배송 알림을 읽는다. 설정 화면에서 직접 켜야 한다. -->
+        <service
+            android:name=".tracking.NoticeListener"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

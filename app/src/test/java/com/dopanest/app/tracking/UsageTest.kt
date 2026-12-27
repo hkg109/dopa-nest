@@ -28,4 +28,16 @@ class UsageTest {
         assertEquals(300, slept(on(-100, "a"), off(60, "a"), on(360, "a"), off(400, "a"), on(500, "home"), off(700, "home")))
         assertEquals(480, slept(on(-180, "a"), off(0, "a"), on(480, "a")))
     }
+
+    @Test
+    fun `앱마다 쓴 시간을 많이 쓴 순서로 센다`() = assertEquals(
+        listOf("b" to 30, "a" to 20),
+        appMinutes(listOf(on(0, "a"), off(20, "a"), on(20, "home"), off(25, "home"), on(30, "b"), off(60, null)), setOf("home"), 0, 24 * 60 * 60_000L),
+    )
+
+    @Test
+    fun `잠든 시각과 일어난 시각을 찾는다`() = assertEquals(
+        60 * 60_000L..360 * 60_000L,
+        sleepRange(listOf(on(-100, "a"), off(60, "a"), on(360, "a"), off(400, "a")), -180 * 60_000L, 420 * 60_000L),
+    )
 }

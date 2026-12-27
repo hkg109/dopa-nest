@@ -68,7 +68,9 @@ import com.dopanest.app.nest.NestPet
 import com.dopanest.app.pet.GrowthPivot
 import com.dopanest.app.pet.Paw
 import com.dopanest.app.pet.PetView
+import com.dopanest.app.pet.pawAt
 import com.dopanest.app.pet.growthScale
+import com.dopanest.app.talk.Cue
 import com.dopanest.app.talk.SpeechBubble
 import kotlin.math.PI
 import kotlin.math.cos
@@ -100,11 +102,11 @@ private class Stage {
 
 /** DP-14 때리기. 친구들이 차례로 때린다. [onHit]은 한 번 맞을 때마다, [onDone]은 끝나고 둥지로 갈 때 부른다. */
 @Composable
-fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, onHit: () -> Unit, onDone: () -> Unit) {
+fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines: Map<Cue, String>, onHit: () -> Unit, onDone: () -> Unit) {
     var picked by remember { mutableStateOf(toys[0]) }
     var turn by remember { mutableIntStateOf(-1) }
     var done by remember { mutableStateOf(false) }
-    var line by remember { mutableStateOf("살살 해줘…") }
+    var line by remember { mutableStateOf(lines[Cue.Before] ?: "살살 해줘…") }
     var bursts by remember { mutableIntStateOf(0) }
     var landings by remember { mutableIntStateOf(0) }
     val stage = remember { Stage() }
@@ -132,7 +134,10 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, onHit
                     bursts++
                     sounds.play(toy, 1.15f - powers[i] * 0.15f)
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    line = "${toy.word} ${if (i == turns.lastIndex) "나 날아간다아아!" else if (i == 0) "아야! ${friend.name} 너무해!" else "으앙, 또야?!"}"
+                    val cry = if (i == turns.lastIndex) lines[Cue.Hit3] ?: "나 날아간다아아!"
+                    else if (i == 0) lines[Cue.Hit1] ?: "아야! ${friend.name} 너무해!"
+                    else lines[Cue.Hit2] ?: "으앙, 또야?!"
+                    line = "${toy.word} $cry"
                 },
                 onTap = {
                     bursts++
@@ -145,7 +150,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, onHit
                 },
             )
         }
-        line = "너 때문에 맞았잖아! 그래도 나, 너 없이는 못 살아."
+        line = lines[Cue.After] ?: "너 때문에 맞았잖아! 그래도 나, 너 없이는 못 살아."
         done = true
     }
 
@@ -155,7 +160,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, onHit
         val sheet = 268.dp
         val floor = maxHeight - sheet
         // 어린 요괴는 작아서 머리가 더 아래에 있다. 다 자라면 바닥에서 210칸 위다.
-        val headY = floor - u * 328 + u * 263.8f * (GrowthPivot - (GrowthPivot - 0.447f) * growthScale(pet.growth))
+        val headY = floor - u * 328 + u * 263.8f * (GrowthPivot - (GrowthPivot - 0.37f) * growthScale(pet.growth))
         val headX = u * 145
         val head = Offset(headX / maxWidth, headY / maxHeight)
         val feet = Offset(head.x, (floor - u * 60) / maxHeight)
@@ -217,7 +222,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, onHit
                 }
                 PaintButton("시작", { turn = 0 }, Modifier.fillMaxWidth())
             } else {
-                Label(if (done) "하루 목표를 모두 달성하면 혹이 사라집니다" else "친구들이 차례로 벌칙을 진행합니다", 17)
+                Label(if (done) "하루 약속을 모두 지키면 혹이 사라집니다" else "이웃들이 차례로 벌칙을 줍니다", 17)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     turns.forEachIndexed { i, (friend, toy) ->
                         TurnCard(friend, toy, if (done || i < turn) "완료" else if (i == turn) "진행 중" else "대기", !done && i == turn, Modifier.weight(1f))
@@ -324,6 +329,7 @@ private suspend fun Stage.splat(power: Float, onLand: () -> Unit) = coroutineSco
 @Composable
 private fun Attacker(friend: Member, toy: Toy, stage: Stage, u: Dp, headY: Dp) {
     val size = u * 176
+    val leftPaw = pawAt(friend.pet, left = true)
     Box(
         Modifier.offset(u * 212, headY - u * 50).size(size).graphicsLayer {
             val away = 1f - stage.enter.value
@@ -343,7 +349,7 @@ private fun Attacker(friend: Member, toy: Toy, stage: Stage, u: Dp, headY: Dp) {
             // 자루 끝을 왼손에 맞추고, 손을 축으로 돌린다.
             for (ghost in 2 downTo 0) Image(
                 painterResource(toy.image), null,
-                Modifier.offset(size * 0.4f - u * 210 * Grip.pivotFractionX, size * 0.893f - u * 199 * Grip.pivotFractionY)
+                Modifier.offset(size * leftPaw.x - u * 210 * Grip.pivotFractionX, size * leftPaw.y - u * 199 * Grip.pivotFractionY)
                     // 망치가 친구보다 커서, 상자 크기에 맞춰 줄어들지 않게 한다.
                     .wrapContentSize(Alignment.TopStart, unbounded = true).size(u * 210, u * 199).graphicsLayer {
                     val s = (stage.strike.value - ghost * 0.24f).coerceAtLeast(0f)
@@ -356,16 +362,16 @@ private fun Attacker(friend: Member, toy: Toy, stage: Stage, u: Dp, headY: Dp) {
             // 던지는 도구는 두 손으로 들고 있다가 던지는 순간 손을 떠난다.
             Image(
                 painterResource(toy.image), null,
-                Modifier.offset(size * 0.5f - u * 36, size * 0.86f - u * 44).size(u * 72, u * 63).graphicsLayer {
+                Modifier.offset(size * 0.5f - u * 36, size * (leftPaw.y - 0.05f) - u * 44).size(u * 72, u * 63).graphicsLayer {
                     alpha = if (stage.strike.value > 0f) 0f else 1f
                     translationY = stage.windUp.value * 7 * u.toPx()
                     rotationZ = stage.windUp.value * 14f
                 },
             )
-            Paw(friend.pet.species, 2, left = false, Modifier.fillMaxSize())
+            Paw(friend.pet, 2, left = false, Modifier.fillMaxSize())
         }
         // 손을 도구 위에 한 번 더 그려서 꼭 쥔 것처럼 보이게 한다.
-        Paw(friend.pet.species, 2, left = true, Modifier.fillMaxSize())
+        Paw(friend.pet, 2, left = true, Modifier.fillMaxSize())
     }
 }
 

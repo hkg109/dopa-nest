@@ -6,6 +6,7 @@ activityCompose = "1.10.1"
 lifecycle = "2.9.1"
 datastore = "1.1.7"
 junit = "4.13.2"
+anthropic = "3.24.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -16,6 +17,7 @@ compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeB
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+anthropic = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

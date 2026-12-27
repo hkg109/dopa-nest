@@ -54,8 +54,8 @@ fun FriendsScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, 
     val context = LocalContext.current
     var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
     Box(Modifier.fillMaxSize()) {
-        Page("친구", tabs = true) {
-            if (friends.isEmpty()) Label("등록된 친구가 없습니다", 18, Modifier.padding(vertical = 34.dp).fillMaxWidth(), Cream)
+        Page("이웃 둥지", tabs = true) {
+            if (friends.isEmpty()) Label("아직 이웃이 없습니다", 18, Modifier.padding(vertical = 34.dp).fillMaxWidth(), Cream)
             friends.forEach { friend ->
                 Row(
                     Modifier.fillMaxWidth().press("둥지 방문") { onVisit(friend) }.painted(corner = 20.dp).height(96.dp).padding(horizontal = 14.dp),
@@ -73,14 +73,14 @@ fun FriendsScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, 
                 Modifier.fillMaxWidth().dashed().padding(20.dp, 20.dp),
                 Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally,
             ) {
-                Label("초대 코드를 주고받아 친구를 추가하세요", 17, color = Cream)
+                Label("초대 코드를 주고받아 이웃을 추가하세요", 17, color = Cream)
                 PaintButton("초대 코드 보내기", { share(context, me) }, Modifier.fillMaxWidth())
                 PaintButton("받은 코드 붙여넣기", {
                     val copied = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }
                     val message = copied?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                     val problem = onAdd(message)
-                    notice = if (problem == null) "친구 추가 완료" to "${readCode(message)?.name} 둥지를 방문할 수 있습니다"
-                    else "친구 추가 실패" to if (problem.startsWith("올바른")) "초대 코드를 복사한 뒤 다시 시도하세요" else problem
+                    notice = if (problem == null) "이웃 추가 완료" to "${readCode(message)?.name} 둥지를 방문할 수 있습니다"
+                    else "이웃 추가 실패" to if (problem.startsWith("올바른")) "초대 코드를 복사한 뒤 다시 시도하세요" else problem
                 }, Modifier.fillMaxWidth(), main = false)
             }
         }
@@ -102,7 +102,7 @@ private fun Modifier.dashed() = drawBehind {
 
 /** 메신저를 고르는 창을 연다. 코드는 클립보드에도 복사해 둔다. */
 private fun share(context: Context, me: Member) {
-    val message = "[dopa-nest] ${me.name} 둥지에 초대합니다.\n이 메시지를 복사한 뒤 친구 탭에서 '받은 코드 붙여넣기'를 누르세요.\n${me.toCode()}"
+    val message = "[도파몬] ${me.name} 둥지에 초대합니다.\n이 메시지를 복사한 뒤 이웃 탭에서 '받은 코드 붙여넣기'를 누르세요.\n${me.toCode()}"
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("초대 코드", message))
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message), "초대 코드 보내기"))
 }
@@ -119,13 +119,13 @@ fun VisitScreen(friend: Member, onRemove: () -> Unit, onClose: () -> Unit) {
         NestPet(friend.pet, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp).requiredWidth(400.dp), branch = true)
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp, 14.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             PaintButton("내 둥지로 이동", onClose, Modifier.fillMaxWidth())
-            PaintButton("친구 삭제", { asking = true }, Modifier.fillMaxWidth(), main = false, size = 17)
+            PaintButton("이웃 삭제", { asking = true }, Modifier.fillMaxWidth(), main = false, size = 17)
         }
         if (asking) PopUp({ asking = false }, {
             PaintButton("취소", { asking = false }, Modifier.weight(1f), main = false)
             PaintButton("삭제", onRemove, Modifier.weight(1f))
         }) {
-            Label("친구 삭제", 25)
+            Label("이웃 삭제", 25)
             Label("${friend.name} 둥지를 목록에서 삭제합니다", 17, color = SubInk)
         }
     }

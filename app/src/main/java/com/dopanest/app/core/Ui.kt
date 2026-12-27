@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,8 +63,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dopanest.app.R
 import kotlin.math.sin
 
@@ -164,6 +171,24 @@ fun PaintButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     else Label(text, size, color = if (enabled) Ink else Color(0xFF7A6D58))
 }
 
+/** 글자를 적는 칸. 글자 그림으로 보여주려고 진짜 입력 칸은 투명하게 뒤에 둔다. */
+@Composable
+fun PaintField(value: String, onChange: (String) -> Unit, hint: String, max: Int, modifier: Modifier = Modifier) = BasicTextField(
+    value, { onChange(it.replace("\n", " ").take(max)) },
+    modifier.semantics { contentDescription = hint },
+    textStyle = TextStyle(Color.Transparent, 21.sp), singleLine = true, cursorBrush = SolidColor(Color.Transparent),
+    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+) { field ->
+    Box(Modifier.painted(Plate.Field).heightIn(min = 56.dp).padding(18.dp, 10.dp), contentAlignment = Alignment.CenterStart) {
+        field()
+        if (value.isEmpty()) Label(hint, 18, color = Color(0xFF766C5C), align = TextAlign.Start)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
+            Label(value, if (value.length > 8) 18 else 22, Modifier.weight(1f, fill = false), align = TextAlign.Start)
+            Box(Modifier.padding(start = 2.dp).size(2.5.dp, 24.dp).background(Blue))
+        }
+    }
+}
+
 // 아이콘. 32×32 칸에 그린 선 그림이다.
 const val ShopIcon = "M5 12H27L29 28H3ZM10 14V10A6 6 0 0 1 22 10V14H18.5V10A2.5 2.5 0 0 0 13.5 10V14Z"
 const val FriendsIcon = "M5.5 11a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0ZM1 28C1 15 21 15 21 28ZM18.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0ZM23 28C23 23 22 20 20 18C26 16 31 20 31 28Z"
@@ -174,6 +199,7 @@ const val ShirtIcon = "M11 4L1 10L5 17L9 15V28H23V15L27 17L31 10L21 4C19 8 13 8 
 const val LockIcon = "M6 14H26V29H6ZM9 14V10A7 7 0 0 1 23 10V14H19V10A3 3 0 0 0 13 10V14Z"
 const val PlusIcon = "M13 4H19V13H28V19H19V28H13V19H4V13H13Z"
 const val BackIcon = "M20 4L24 8L15.500 16L24 24L20 28L8 16Z"
+const val TalkIcon = "M4 5H28V22H16L9 29V22H4Z"
 const val MenuIcon = "M4 5H28V10H4ZM4 13.500H28V18.500H4ZM4 22H28V27H4Z"
 
 @Composable
@@ -243,8 +269,8 @@ fun PopUp(onClose: () -> Unit, buttons: @Composable RowScope.() -> Unit, content
 private class Tab(val name: String, val icon: String, val screen: Screen)
 
 private val tabs = listOf(
-    Tab("상점", ShopIcon, Screen.Shop), Tab("친구", FriendsIcon, Screen.Friends), Tab("둥지", NestIcon, Screen.Nest),
-    Tab("섬", IslandIcon, Screen.Island), Tab("MY", MyIcon, Screen.My),
+    Tab("시장", ShopIcon, Screen.Shop), Tab("이웃", FriendsIcon, Screen.Friends), Tab("둥지", NestIcon, Screen.Nest),
+    Tab("섬", IslandIcon, Screen.Island), Tab("일지", MyIcon, Screen.My),
 )
 
 val Screen.hasTabs get() = tabs.any { it.screen == this }

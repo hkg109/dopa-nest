@@ -48,14 +48,17 @@ import com.dopanest.app.core.IconButton
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.MenuIcon
+import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.PetState
 import com.dopanest.app.core.Screen
 import com.dopanest.app.core.ShirtIcon
 import com.dopanest.app.core.SubInk
+import com.dopanest.app.core.TalkIcon
 import com.dopanest.app.core.aboveTabs
 import com.dopanest.app.core.growthName
 import com.dopanest.app.core.painted
 import com.dopanest.app.core.press
+import com.dopanest.app.talk.Cue
 import com.dopanest.app.talk.SpeechBubble
 import com.dopanest.app.talk.petLines
 import com.dopanest.app.tracking.Goals
@@ -70,8 +73,8 @@ private const val TalkMillis = 2800L
 /** DP-4 둥지. 내 요괴를 톡 누르면 말하고, 3초 동안 누르면 시연 화면이 열린다. */
 @Composable
 fun NestScreen(
-    myPet: PetState, myName: String, today: DailyRecord?, goals: Goals, impulses: Int,
-    onGo: (Screen) -> Unit,
+    myPet: PetState, myName: String, petLine: String, lines: Map<Cue, String>, today: DailyRecord?, goals: Goals, impulses: Int,
+    onGo: (Screen) -> Unit, onTalk: () -> Unit,
 ) {
     var lineIndex by remember { mutableIntStateOf(0) }
     var talking by remember { mutableStateOf(false) }
@@ -79,8 +82,8 @@ fun NestScreen(
     val bounce = remember { Animatable(1f) }
     val hop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val lines = petLines(myPet)
-    val line = lines[lineIndex % lines.size]
+    val says = petLines(myPet, petLine, lines)
+    val line = says[lineIndex % says.size]
 
     // 움츠렸다가 폴짝 뛰고, 착지하며 출렁인다.
     suspend fun squish() = coroutineScope {
@@ -92,7 +95,7 @@ fun NestScreen(
         bounce.animateTo(1f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessMedium))
     }
     // 눈, 짐, 몸이 하나씩 변할 때마다 한 번 뛰고 말한다.
-    LaunchedEffect(myPet) {
+    LaunchedEffect(myPet, petLine) {
         lineIndex = 0
         talks++
         squish()
@@ -114,6 +117,7 @@ fun NestScreen(
         Background(R.drawable.nest_bg)
         Fireflies()
         Box(Modifier.align(Alignment.TopCenter).padding(top = 50.dp).size(200.dp, 50.dp).painted(), Alignment.Center) { Lettering("내 둥지", 27) }
+        PaintButton("시연", { onGo(Screen.Demo) }, Modifier.align(Alignment.TopStart).padding(top = 53.dp, start = 18.dp), main = false, size = 16)
         IconButton(MenuIcon, "내 정보 열기", Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 18.dp)) { onGo(Screen.My) }
         NestPet(
             myPet, Modifier.align(Alignment.BottomCenter).aboveTabs().padding(bottom = 22.dp).requiredWidth(400.dp), branch = true,
@@ -126,7 +130,7 @@ fun NestScreen(
                     transformOrigin = TransformOrigin(0.5f, 0.9f)
                 }
                 .semantics {
-                    contentDescription = "내 요괴 $myName"
+                    contentDescription = "내 도파몬 $myName"
                     onClick("말 걸기") { talk(); true }
                 }
                 .pointerInput(Unit) {
@@ -156,13 +160,16 @@ fun NestScreen(
             Label(myName, 23)
             Label(myPet.growthName, 14, color = SubInk)
         }
-        Column(
-            Modifier.align(Alignment.BottomEnd).aboveTabs().padding(end = 16.dp, bottom = 14.dp).size(68.dp, 70.dp)
-                .press { onGo(Screen.Closet) }.painted(corner = 20.dp),
-            Arrangement.Center, Alignment.CenterHorizontally,
-        ) {
-            Icon(ShirtIcon, Modifier.size(32.dp), Blue)
-            Label("꾸미기", 15, Modifier.padding(top = 3.dp))
-        }
+        SideButton(TalkIcon, "수다", Modifier.align(Alignment.BottomStart).aboveTabs().padding(start = 16.dp, bottom = 14.dp), onTalk)
+        SideButton(ShirtIcon, "꾸미기", Modifier.align(Alignment.BottomEnd).aboveTabs().padding(end = 16.dp, bottom = 14.dp)) { onGo(Screen.Closet) }
     }
+}
+
+@Composable
+private fun SideButton(icon: String, name: String, modifier: Modifier, onClick: () -> Unit) = Column(
+    modifier.size(68.dp, 70.dp).press(onClick = onClick).painted(corner = 20.dp),
+    Arrangement.Center, Alignment.CenterHorizontally,
+) {
+    Icon(icon, Modifier.size(32.dp), Blue)
+    Label(name, 15, Modifier.padding(top = 3.dp))
 }

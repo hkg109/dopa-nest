@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dopanest.app.nest.readCode
 import com.dopanest.app.nest.toCode
+import com.dopanest.app.talk.Cue
 import com.dopanest.app.tracking.DayLog
 import com.dopanest.app.tracking.Goals
 import kotlinx.coroutines.flow.first
@@ -33,6 +34,11 @@ class AppStorage(private val context: Context) {
 
 private val Hatched = booleanPreferencesKey("hatched")
 private val PetName = stringPreferencesKey("pet_name")
+private val Persona = stringPreferencesKey("persona")
+private val Ai = booleanPreferencesKey("ai")
+private val PetLine = stringPreferencesKey("pet_line")
+private val CueLines = stringPreferencesKey("lines")
+private val Quirks = stringSetPreferencesKey("quirks")
 private val MyId = stringPreferencesKey("my_id")
 private val Friends = stringPreferencesKey("friends")
 private val Stars = intPreferencesKey("stars")
@@ -58,6 +64,11 @@ private val Bandage = booleanPreferencesKey("bandage")
 internal fun AppState.toPreferences(): Preferences = mutablePreferencesOf(
     Hatched to hatched,
     PetName to petName,
+    Persona to persona,
+    Ai to ai,
+    PetLine to petLine,
+    CueLines to lines.entries.joinToString("\n") { (cue, line) -> "${cue.name} $line" },
+    Quirks to pet.quirks.map { it.name }.toSet(),
     MyId to myId,
     Friends to friends.joinToString("\n") { it.toCode() },
     Stars to stars,
@@ -87,6 +98,12 @@ internal fun Preferences.toAppState(): AppState {
         screen = if (hatched) Screen.Nest else Screen.Intro,
         hatched = hatched,
         petName = this[PetName] ?: default.petName,
+        persona = this[Persona] ?: default.persona,
+        ai = this[Ai] ?: default.ai,
+        petLine = this[PetLine] ?: default.petLine,
+        lines = this[CueLines].orEmpty().lines().mapNotNull { line ->
+            Cue.entries.find { line.startsWith("${it.name} ") }?.let { it to line.substringAfter(" ") }
+        }.toMap(),
         myId = this[MyId].orEmpty(),
         friends = this[Friends].orEmpty().lines().mapNotNull(::readCode),
         stars = this[Stars] ?: default.stars,
@@ -111,6 +128,7 @@ internal fun Preferences.toAppState(): AppState {
             itemId = this[ItemId],
             mood = this[Mood] ?: default.pet.mood,
             bandage = this[Bandage] ?: default.pet.bandage,
+            quirks = Quirk.entries.filter { it.name in this[Quirks].orEmpty() }.toSet(),
         ),
     )
 }

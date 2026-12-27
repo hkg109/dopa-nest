@@ -104,7 +104,7 @@ fun ClosetScreen(pet: PetState, owned: Set<String>, onToggle: (itemId: String) -
                 Label(selected.info, 15, color = SubInk, align = TextAlign.Start)
             }
             when {
-                !has(selected) -> Label(if (selected.price == 0) "베스트 한정" else "미보유", 17, Modifier.padding(end = 8.dp), SubInk)
+                !has(selected) -> Label(if (selected.price == 0) "반짝몬 한정" else "미보유", 17, Modifier.padding(end = 8.dp), SubInk)
                 selected.slot == null -> Label("보유 중", 17, Modifier.padding(end = 8.dp), Blue)
                 selected.id in pet.worn -> PaintButton("해제", { onToggle(selected.id) }, Modifier.width(88.dp), main = false, size = 19)
                 else -> PaintButton("착용", { onToggle(selected.id) }, Modifier.width(88.dp), size = 19)

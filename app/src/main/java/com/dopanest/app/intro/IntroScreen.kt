@@ -21,18 +21,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,23 +40,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dopanest.app.R
 import com.dopanest.app.core.Background
-import com.dopanest.app.core.Blue
 import com.dopanest.app.core.Fireflies
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.PaintButton
+import com.dopanest.app.core.PaintField
+import com.dopanest.app.talk.MaxPersona
 import com.dopanest.app.core.PetState
 import com.dopanest.app.core.Plate
 import com.dopanest.app.core.StarBurst
@@ -86,7 +79,7 @@ private val flames = listOf(
 
 /** DP-3 시작 장면. 밤 → 아침 → 부화가 저절로 이어지고, 이름까지 지으면 [onDone]을 부른다. */
 @Composable
-fun IntroScreen(onDone: (species: String, name: String) -> Unit) {
+fun IntroScreen(onDone: (species: String, name: String, persona: String) -> Unit) {
     var phase by remember { mutableIntStateOf(Night) }
     var chosen by remember { mutableStateOf<Flame?>(null) }
     val fly = remember { Animatable(0f) }
@@ -123,7 +116,7 @@ fun IntroScreen(onDone: (species: String, name: String) -> Unit) {
         Lettering(
             when (phase) {
                 Night -> "너와 함께할\n도깨비불을 골라줘"
-                Naming -> "요괴가 태어났습니다"
+                Naming -> "도파몬이 태어났습니다"
                 else -> "아침이 밝았습니다"
             },
             36, Modifier.align(Alignment.TopCenter).padding(top = if (phase == Morning || phase == Cracking) 214.dp else 88.dp),
@@ -185,35 +178,29 @@ fun IntroScreen(onDone: (species: String, name: String) -> Unit) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Color.White))
 
         AnimatedVisibility(phase == Naming, Modifier.align(Alignment.BottomCenter), enter = slideInVertically(tween(500, 500)) { it }) {
-            NameSheet(onDone = { onDone(chosen!!.species, it) })
+            NameSheet(onDone = { name, persona -> onDone(chosen!!.species, name, persona) })
         }
     }
 }
 
+/** 이름을 정한 다음 같은 자리에서 성격을 정한다. */
 @Composable
-private fun NameSheet(onDone: (String) -> Unit) {
+private fun NameSheet(onDone: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
+    var persona by remember { mutableStateOf("") }
+    var named by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().imePadding().painted(Plate.Sheet, 28.dp).navigationBarsPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Label("요괴 이름", 18)
-        BasicTextField(
-            name, { name = it.replace("\n", "").take(MaxName) },
-            Modifier.fillMaxWidth().semantics { contentDescription = "요괴 이름" },
-            textStyle = TextStyle(Color.Transparent, 21.sp), singleLine = true, cursorBrush = SolidColor(Color.Transparent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        ) { field ->
-            // 글자 그림으로 보여주려고, 진짜 입력 칸은 투명하게 뒤에 둔다.
-            Box(Modifier.painted(Plate.Field).heightIn(min = 56.dp).padding(18.dp, 10.dp), contentAlignment = Alignment.CenterStart) {
-                field()
-                if (name.isEmpty()) Label("최대 8자까지 입력", 20, color = Color(0xFF8C8272))
-                else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Label(name, 22)
-                    Box(Modifier.padding(start = 2.dp).size(2.5.dp, 24.dp).background(Blue))
-                }
-            }
+        if (named) {
+            Label("${name.trim()}의 성격 (비워도 됩니다)", 18)
+            PaintField(persona, { persona = it }, "예: 잔소리 많은 할머니", MaxPersona, Modifier.fillMaxWidth())
+            PaintButton("시작하기", { onDone(name.trim(), persona.trim()) }, Modifier.fillMaxWidth())
+        } else {
+            Label("도파몬 이름", 18)
+            PaintField(name, { name = it }, "최대 8자까지 입력", MaxName, Modifier.fillMaxWidth())
+            PaintButton("다음", { named = true }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
         }
-        PaintButton("시작하기", { onDone(name.trim()) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
     }
 }

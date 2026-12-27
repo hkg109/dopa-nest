@@ -23,7 +23,7 @@ import com.dopanest.app.pet.PetView
 
 /** 한 주를 돌아보는 리포트. 친구가 있으면 이어서 주간 재판으로 간다. */
 @Composable
-fun ReportScreen(pet: PetState, history: List<DayLog>, weekDays: Int, goals: Goals, hasFriends: Boolean, onNext: () -> Unit) = Page("주간 리포트") {
+fun ReportScreen(pet: PetState, history: List<DayLog>, weekDays: Int, goals: Goals, hasFriends: Boolean, onNext: () -> Unit) = Page("주간 일지") {
     val week = remember(history, weekDays, goals) { report(history, goals, weekDays) }
     if (week == null) Label("이번 주에 측정한 기록이 없습니다", 17, Modifier.padding(vertical = 60.dp).fillMaxWidth(), Cream)
     else {
@@ -31,8 +31,8 @@ fun ReportScreen(pet: PetState, history: List<DayLog>, weekDays: Int, goals: Goa
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 PetView(pet, Modifier.size(104.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                    Label("목표 달성 ${week.metDays}일", 26, align = TextAlign.Start)
-                    Label("측정한 ${week.days.size}일 가운데 하루 목표를 모두 지킨 날", 15, color = SubInk, align = TextAlign.Start)
+                    Label("약속 지킨 날 ${week.metDays}일", 26, align = TextAlign.Start)
+                    Label("측정한 ${week.days.size}일 가운데 하루 약속을 모두 지킨 날", 15, color = SubInk, align = TextAlign.Start)
                 }
             }
         }
@@ -42,11 +42,11 @@ fun ReportScreen(pet: PetState, history: List<DayLog>, weekDays: Int, goals: Goa
             Average("충동 소비", "${week.impulses}건", null)
         }
         Card {
-            Label("스마트폰 사용 시간", 18)
+            Label("하루마다 쓴 시간", 18)
             WeekChart(week.days, goals.phoneMinutes) { it.phoneMinutes }
         }
     }
-    PaintButton(if (hasFriends) "주간 재판으로 이동" else "확인", onNext, Modifier.fillMaxWidth())
+    PaintButton(if (hasFriends) "도깨비 재판으로 이동" else "확인", onNext, Modifier.fillMaxWidth())
 }
 
 @Composable

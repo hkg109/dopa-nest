@@ -1,5 +1,9 @@
 package com.dopanest.app.tracking
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,21 +38,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** DP-5 시연용 입력. 내 요괴를 3초 누르면 열리는 숨은 화면이다. */
+/** DP-5 시연용 입력. 둥지의 시연 버튼을 누르거나 내 도파몬을 3초 누르면 열린다. */
 @Composable
-fun DemoScreen(friendCount: Int, onDay: (DailyRecord) -> Unit, onExamples: () -> Unit, onWeek: () -> Unit, onReset: () -> Unit, onDone: () -> Unit) {
+fun DemoScreen(
+    friendCount: Int, notices: List<Notice>, ai: Boolean,
+    onDay: (DailyRecord) -> Unit, onExamples: () -> Unit, onWeek: () -> Unit, onReset: () -> Unit, onDone: () -> Unit,
+) {
     var phone by rememberSaveable { mutableFloatStateOf(7f) }
-    var impulse by rememberSaveable { mutableFloatStateOf(2f) }
+    var impulse by rememberSaveable { mutableFloatStateOf(3f) }
     var sleep by rememberSaveable { mutableFloatStateOf(5f) }
 
     val context = LocalContext.current
     val usage = remember { Usage(context) }
     val scope = rememberCoroutineScope()
+    var example by remember { mutableStateOf<Example?>(null) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { example = sendExample(context) }
     var note by remember { mutableStateOf<String?>(null) }
 
     Page("시연 설정", onDone) {
         Column(Modifier.fillMaxWidth().painted().padding(18.dp, 14.dp), Arrangement.spacedBy(8.dp)) {
-            Amount("스마트폰 사용", "${phone.roundToInt()}시간", phone, 12) { phone = it }
+            Amount("스마트폰", "${phone.roundToInt()}시간", phone, 12) { phone = it }
             Amount("충동 소비", "${impulse.roundToInt()}건", impulse, 5) { impulse = it }
             Amount("수면", "${sleep.roundToInt()}시간", sleep, 12) { sleep = it }
             PaintButton("어제 기록 불러오기", {
@@ -69,14 +78,18 @@ fun DemoScreen(friendCount: Int, onDay: (DailyRecord) -> Unit, onExamples: () ->
         PaintButton("하루 적용", {
             onDay(DailyRecord(phone.roundToInt() * 60, impulse.roundToInt(), sleep.roundToInt() * 60))
         }, Modifier.fillMaxWidth())
-        PaintButton("목표 달성한 하루 적용", { onDay(DailyRecord(3 * 60, 0, 8 * 60)) }, Modifier.fillMaxWidth(), main = false)
-        PaintButton("주간 리포트 열기", onWeek, Modifier.fillMaxWidth(), main = false)
-        Label(if (friendCount > 0) "현재 친구 ${friendCount}명" else "친구가 있으면 리포트 뒤에 주간 재판이 열립니다", 15, Modifier.fillMaxWidth(), Cream)
+        PaintButton("약속을 모두 지킨 하루 적용", { onDay(DailyRecord(3 * 60, 0, 8 * 60)) }, Modifier.fillMaxWidth(), main = false)
+        PaintButton("예시 알림 보내기", {
+            if (Build.VERSION.SDK_INT >= 33 && NoticeListener.allowed(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else example = sendExample(context)
+        }, Modifier.fillMaxWidth(), main = false)
+        PaintButton("주간 일지 열기", onWeek, Modifier.fillMaxWidth(), main = false)
+        Label(if (friendCount > 0) "현재 이웃 ${friendCount}명" else "이웃이 있으면 주간 일지 뒤에 도깨비 재판이 열립니다", 15, Modifier.fillMaxWidth(), Cream)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            PaintButton("예시 친구", onExamples, Modifier.weight(1f), main = false)
+            PaintButton("예시 이웃", onExamples, Modifier.weight(1f), main = false)
             PaintButton("초기화", onReset, Modifier.weight(1f), main = false)
         }
     }
+    example?.let { ReadingPopUp(it, notices, ai, onNest = onDone, onClose = { example = null }) }
 }
 
 @Composable

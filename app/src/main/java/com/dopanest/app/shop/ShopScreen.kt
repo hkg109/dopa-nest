@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dopanest.app.R
@@ -48,9 +51,12 @@ import com.dopanest.app.core.Background
 import com.dopanest.app.core.Blue
 import com.dopanest.app.core.Cream
 import com.dopanest.app.core.Gold
+import com.dopanest.app.core.Icon
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.PaintButton
+import com.dopanest.app.core.Plate
+import com.dopanest.app.core.PlusIcon
 import com.dopanest.app.core.PopUp
 import com.dopanest.app.core.StarBurst
 import com.dopanest.app.core.SubInk
@@ -60,10 +66,12 @@ import com.dopanest.app.core.press
 
 /** DP-6 요괴 상점. 실제 결제는 없고 별만 줄어든다. [undoUsed]면 이번 주 되돌리기를 이미 썼다. */
 @Composable
-fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId: String) -> Unit, onWear: (itemId: String) -> Unit) {
+fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId: String) -> Unit, onWear: (itemId: String) -> Unit, onStars: (count: Int) -> Unit) {
     var selected by remember { mutableStateOf(goods[1]) }
     var asking by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
+    var charging by remember { mutableStateOf(false) }
+    var charged by remember { mutableIntStateOf(0) }
     var bought by remember { mutableIntStateOf(0) }
     val keeper = remember { Animatable(0f) }
     val shownStars by animateIntAsState(stars, tween(700), label = "별")
@@ -96,13 +104,14 @@ fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId
                 painterResource(R.drawable.shop_top), null,
                 Modifier.fillMaxSize().graphicsLayer { translationY = -keeper.value * 6.dp.toPx() }, contentScale = ContentScale.FillBounds,
             )
-            Lettering("요괴 상점", 27, Modifier.offset(98.dp, 66.dp).width(162.dp))
+            Lettering("도깨비 시장", 27, Modifier.offset(98.dp, 66.dp).width(162.dp))
             Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 14.dp).height(46.dp).painted(corner = 16.dp).padding(horizontal = 14.dp),
+                Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 14.dp).press("별 구매") { charging = true }.height(46.dp).painted(corner = 16.dp).padding(horizontal = 12.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
                 Image(painterResource(R.drawable.shop_star), "보유한 별", Modifier.size(22.dp))
                 Label("$shownStars", 20)
+                Icon(PlusIcon, Modifier.size(15.dp), Blue)
             }
             Column(Modifier.offset(184.dp, 124.dp).size(194.dp, 134.dp).painted(corner = 20.dp).padding(14.dp, 13.dp, 14.dp, 12.dp), Arrangement.SpaceBetween) {
                 Column {
@@ -111,8 +120,8 @@ fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId
                 }
                 val short = stars < selected.price
                 PaintButton(
-                    if (has(selected)) "구매 완료" else if (short) "별 부족" else "구매", { asking = true },
-                    Modifier.fillMaxWidth(), enabled = !has(selected) && !short, size = 19,
+                    if (has(selected)) "구매 완료" else if (short) "별 구매" else "구매", { if (short) charging = true else asking = true },
+                    Modifier.fillMaxWidth(), enabled = !has(selected), size = 19,
                 )
             }
         }
@@ -142,9 +151,47 @@ fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId
         }) {
             Image(painterResource(selected.image), null, Modifier.size(104.dp))
             Label("구매 완료", 26)
-            Label("${selected.name} 구매가 완료되었습니다", 17, color = SubInk)
+            Label("${selected.name} 구매를 완료했습니다", 17, color = SubInk)
+        }
+        if (charging) StarPopUp({ charging = false }) {
+            onStars(it)
+            charging = false
+            charged = it
+            bought++
+        }
+        if (charged > 0) PopUp({ charged = 0 }, { PaintButton("확인", { charged = 0 }, Modifier.weight(1f)) }) {
+            Image(painterResource(R.drawable.shop_star), null, Modifier.size(84.dp))
+            Label("구매 완료", 26)
+            Label("별 ${charged}개를 받았습니다", 17, color = SubInk)
         }
         StarBurst(bought, Offset(0.5f, 0.42f))
+    }
+}
+
+/** 별 묶음과 가격(원). 별 100개를 1,000원으로 가정한다. */
+private val starPacks = listOf(100 to "1,000원", 300 to "3,000원", 500 to "5,000원")
+
+/** 별을 사는 창. 시연용이라 실제로 결제하지 않는다. */
+@Composable
+private fun StarPopUp(onClose: () -> Unit, onBuy: (count: Int) -> Unit) {
+    var picked by remember { mutableIntStateOf(starPacks[1].first) }
+    PopUp(onClose, {
+        PaintButton("취소", onClose, Modifier.weight(1f), main = false)
+        PaintButton("구매", { onBuy(picked) }, Modifier.weight(1f))
+    }) {
+        Label("별 구매", 24)
+        starPacks.forEach { (count, price) ->
+            Row(
+                Modifier.fillMaxWidth().semantics { selected = count == picked }.press("고르기", role = Role.RadioButton) { picked = count }
+                    .painted(if (count == picked) Plate.Pick else Plate.Field).padding(16.dp, 13.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Image(painterResource(R.drawable.shop_star), null, Modifier.size(26.dp))
+                Label("별 ${count}개", 19, Modifier.weight(1f), align = TextAlign.Start)
+                Label(price, 18, color = Blue)
+            }
+        }
+        Label("시연용 화면이라 실제로 결제되지 않습니다", 14, color = SubInk)
     }
 }
 

@@ -63,7 +63,7 @@ fun WeekChart(days: List<DayLog>, goal: Int, minutes: (DailyRecord) -> Int) {
             Label("${date.monthValue}월 ${date.dayOfMonth}일 ${duration(minutes(days[picked].record))}", 17)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.size(20.dp, 2.dp).drawBehind { goalLine(size.height / 2) })
-                Label("목표 ${duration(goal)}", 14, color = SubInk)
+                Label("약속 ${duration(goal)}", 14, color = SubInk)
             }
         }
         Row(
@@ -78,7 +78,7 @@ fun WeekChart(days: List<DayLog>, goal: Int, minutes: (DailyRecord) -> Int) {
                 val day = LocalDate.ofEpochDay(log.day)
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .semantics { contentDescription = "${day.monthValue}월 ${day.dayOfMonth}일 ${duration(value)}, 목표 ${duration(goal)}" }
+                        .semantics { contentDescription = "${day.monthValue}월 ${day.dayOfMonth}일 ${duration(value)}, 약속 ${duration(goal)}" }
                         .press("값 보기") { picked = index }
                         .drawBehind {
                             val wide = 22.dp.toPx()

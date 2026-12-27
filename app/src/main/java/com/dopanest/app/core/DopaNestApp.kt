@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,9 +46,12 @@ import com.dopanest.app.nest.VisitScreen
 import com.dopanest.app.nest.WeekResultScreen
 import com.dopanest.app.shop.ClosetScreen
 import com.dopanest.app.shop.ShopScreen
+import com.dopanest.app.talk.ChatScreen
+import com.dopanest.app.talk.Cue
 import com.dopanest.app.tracking.DemoScreen
 import com.dopanest.app.tracking.GoalScreen
 import com.dopanest.app.tracking.MyScreen
+import com.dopanest.app.tracking.PaymentPopUp
 import com.dopanest.app.tracking.RecordsScreen
 import com.dopanest.app.tracking.ReportScreen
 import java.time.LocalDate
@@ -72,6 +76,9 @@ fun DopaNestApp() {
 @Composable
 private fun Screens(viewModel: AppViewModel = viewModel()) {
     val loaded by viewModel.state.collectAsStateWithLifecycle()
+    val chat by viewModel.chat.collectAsStateWithLifecycle()
+    val notices by viewModel.notices.collectAsStateWithLifecycle()
+    var later by remember { mutableStateOf(emptySet<Long>()) }
     val state = loaded ?: return // 저장된 값을 읽는 아주 짧은 동안에는 아무것도 그리지 않는다.
     val goToNest = { viewModel.goTo(Screen.Nest) }
     val nestPet = rememberSteppedPet(state.pet, visible = state.screen == Screen.Nest)
@@ -112,11 +119,15 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
             Screen.Nest -> NestScreen(
                 myPet = nestPet,
                 myName = state.petName,
+                petLine = state.petLine,
+                lines = state.lines,
                 today = state.today,
                 goals = state.goals,
                 impulses = state.impulses,
                 onGo = viewModel::goTo,
+                onTalk = viewModel::openChat,
             )
+            Screen.Chat -> ChatScreen(state.pet, state.petName, state.ai, chat, { viewModel.setAi(true) }, viewModel::send, goToNest)
             Screen.Friends -> FriendsScreen(state.me, state.friends, onVisit = { visiting = it }, onAdd = viewModel::addFriend)
             Screen.Island -> IslandScreen(
                 me = state.me,
@@ -125,13 +136,14 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 onHome = goToNest,
                 onInvite = { viewModel.goTo(Screen.Friends) },
             )
-            Screen.My -> MyScreen(state.pet, state.petName, state.daysTogether(LocalDate.now()), state.goals, { viewModel.goTo(Screen.Goal) }, { viewModel.goTo(Screen.Records) })
+            Screen.My -> MyScreen(state.pet, state.petName, state.daysTogether(LocalDate.now()), state.goals, state.persona, viewModel::setPersona, state.ai, viewModel::setAi, { viewModel.goTo(Screen.Goal) }, { viewModel.goTo(Screen.Records) })
             Screen.Goal -> GoalScreen(state.goals, onSave = viewModel::setGoals)
             Screen.Records -> RecordsScreen(
                 today = state.today,
                 goals = state.goals,
                 history = state.history,
                 impulses = state.impulses,
+                notices = notices.filter { it.day > LocalDate.now().minusDays(7) },
                 onImpulse = viewModel::addImpulse,
                 onGoal = { viewModel.goTo(Screen.Goal) },
                 onLink = { viewModel.goTo(Screen.My) },
@@ -141,6 +153,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
             Screen.WeekResult -> WeekResultScreen(
                 me = state.me,
                 friends = state.friends,
+                bestLine = state.lines[Cue.Best],
                 onHitWorst = { viewModel.finishWeek(Screen.Hit) },
                 onDone = { viewModel.finishWeek(Screen.Nest) },
             )
@@ -148,6 +161,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 pet = state.pet,
                 friends = state.friends,
                 ownedToys = state.owned,
+                lines = state.lines,
                 onHit = viewModel::hit,
                 onDone = goToNest,
             )
@@ -157,6 +171,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 undoUsed = state.pet.bandage,
                 onBuy = viewModel::buy,
                 onWear = viewModel::toggle,
+                onStars = viewModel::addStars,
             )
             Screen.Closet -> ClosetScreen(
                 pet = state.pet,
@@ -165,7 +180,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 onDone = goToNest,
             )
             Screen.Demo -> DemoScreen(
-                friendCount = state.friends.size,
+                friendCount = state.friends.size, notices = notices, ai = state.ai,
                 onDay = viewModel::passDay,
                 onExamples = viewModel::toggleExamples,
                 onWeek = { viewModel.goTo(Screen.Report) },
@@ -175,6 +190,10 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
         }
     }
     if (state.screen.hasTabs) Box(Modifier.fillMaxSize(), Alignment.BottomCenter) { TabBar(state.screen, onSelect = viewModel::goTo) }
+    val asking = notices.lastOrNull { it.asking && it.time !in later && it.day > LocalDate.now().minusDays(2) }
+    if (asking != null && state.screen == Screen.Nest && visiting == null) key(asking.time) {
+        PaymentPopUp(asking, { viewModel.answer(asking, it) }, { later = later + asking.time })
+    }
     AnimatedContent(visiting, transitionSpec = { fadeIn(tween(300)) + scaleIn(tween(300), 0.9f) togetherWith fadeOut(tween(200)) }, label = "방문") { friend ->
         if (friend != null) VisitScreen(
             friend,

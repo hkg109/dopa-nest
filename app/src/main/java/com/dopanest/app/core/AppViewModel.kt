@@ -14,16 +14,29 @@ import com.dopanest.app.shop.BestHatId
 import com.dopanest.app.shop.UndoId
 import com.dopanest.app.shop.goods
 import com.dopanest.app.shop.toggled
+import com.dopanest.app.talk.Chat
+import com.dopanest.app.talk.Claude
+import com.dopanest.app.talk.Cue
+import com.dopanest.app.talk.Talk
+import com.dopanest.app.talk.TalkDays
+import com.dopanest.app.talk.TalkFailed
+import com.dopanest.app.talk.brief
+import com.dopanest.app.talk.petLines
 import com.dopanest.app.tracking.DayLog
 import com.dopanest.app.tracking.Goals
 import com.dopanest.app.tracking.KeptDays
+import com.dopanest.app.tracking.Notice
+import com.dopanest.app.tracking.NoticeKind
+import com.dopanest.app.tracking.Notices
 import com.dopanest.app.tracking.Usage
 import com.dopanest.app.tracking.calculateDay
 import com.dopanest.app.tracking.with
 import java.time.DayOfWeek.MONDAY
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters.previousOrSame
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -32,7 +45,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { Intro, Goal, Shop, Friends, Nest, Island, My, Records, Closet, Report, WeekResult, Hit, Demo }
+enum class Screen { Intro, Goal, Shop, Friends, Nest, Chat, Island, My, Records, Closet, Report, WeekResult, Hit, Demo }
 
 /** [screen]을 뺀 나머지 값은 폰에 저장된다. 값을 추가하면 AppStorage.kt에도 추가한다. */
 data class AppState(
@@ -40,6 +53,14 @@ data class AppState(
     val hatched: Boolean = false,
     val pet: PetState = PetState(species = "blue"),
     val petName: String = "",
+    /** 내가 적은 도파몬의 성격. 비어 있으면 종족의 기본 성격을 쓴다. */
+    val persona: String = "",
+    /** Claude AI에 기록을 보내도 된다고 했는지. 끄면 아무것도 보내지 않는다. */
+    val ai: Boolean = false,
+    /** AI가 오늘 모습을 보고 지은 말. 없으면 정해 둔 말을 쓴다. */
+    val petLine: String = "",
+    /** AI가 오늘 기록을 보고 써 둔 상황별 대사. 비어 있으면 정해 둔 말을 쓴다. */
+    val lines: Map<Cue, String> = emptyMap(),
     /** 초대 코드에서 나를 알아보는 번호. 부화할 때 만든다. */
     val myId: String = "",
     val friends: List<Member> = emptyList(),
@@ -82,7 +103,9 @@ internal fun AppState.afterDay(record: DailyRecord, date: Long): AppState {
         pet = pet.copy(
             eyeStage = day.eyeStage, loadStage = day.loadStage, bodyStage = day.bodyStage,
             mood = day.mood, bumps = if (perfect) 0 else pet.bumps,
-        ),
+        ).withQuirks(emptyList(), Random(date)),
+        petLine = "",
+        lines = emptyMap(),
     )
 }
 
@@ -133,6 +156,11 @@ internal fun AppState.afterBuying(itemId: String): AppState {
     return copy(stars = stars - item.price, owned = owned + itemId)
 }
 
+/** 시연으로 날짜를 넘겨서 실제 날짜보다 기록이 앞서 있는지 */
+internal fun AppState.demo(today: LocalDate) = (history.lastOrNull()?.day ?: 0) >= today.toEpochDay()
+
+private const val FreshMillis = 24 * 3_600_000L
+
 /** 헷갈리는 글자 없이 만든 여덟 자리 번호 */
 internal fun newId() = List(8) { "abcdefghjkmnpqrstuvwxyz23456789".random() }.joinToString("")
 
@@ -143,7 +171,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** 저장된 값을 다 읽기 전에는 null이다. */
     val state = _state.asStateFlow()
 
+    /** 대화는 저장하지 않는다. 앱을 끄면 사라진다. */
+    private val _chat = MutableStateFlow(Chat())
+    val chat = _chat.asStateFlow()
+    private var talking: Job? = null
+    private var dressing: Job? = null
+
+    private val noticeBook = Notices.of(application)
+    val notices = noticeBook.list
+    private val tried = mutableSetOf<Long>()
+
     init {
+        viewModelScope.launch { state.filterNotNull().first(); readNotices() }
         viewModelScope.launch {
             val today = LocalDate.now()
             // 번호와 생일이 생기기 전에 만든 요괴에게도 붙여준다.
@@ -165,11 +204,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     .filter { day -> day.toEpochDay() >= now.lastDay || now.history.none { it.day == day.toEpochDay() } }
                 usage.read(today) to days.mapNotNull { day -> usage.read(day)?.let { day to it } }.toMap()
             }
+            val before = now.history.lastOrNull()
             change {
                 // 시연으로 날짜를 넘긴 뒤에는 입력한 기록을 그대로 보여준다.
-                val demo = (it.history.lastOrNull()?.day ?: 0) >= today.toEpochDay()
-                it.afterOpening(today, records).copy(today = it.today?.takeIf { demo } ?: measured)
+                it.afterOpening(today, records).copy(today = it.today?.takeIf { _ -> it.demo(today) } ?: measured)
             }
+            // 인터넷이 없어서 대사를 못 받았으면 다음에 둥지를 열 때 다시 받는다.
+            if (state.value?.history?.lastOrNull() != before || state.value?.lines.isNullOrEmpty() && dressing?.isActive != true) dress()
         }
     }
 
@@ -178,7 +219,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         goTo(Screen.Nest)
     }
 
-    /** 결제 알림(DP-12)을 만들기 전까지 충동 소비는 직접 기록한다. */
+    /** 결제 알림으로 세지 못한 충동 소비를 직접 기록한다. */
     fun addImpulse(count: Int) = change { it.copy(impulses = (it.impulses + count).coerceIn(0, 99)) }
 
     fun goTo(screen: Screen) {
@@ -186,18 +227,71 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (screen == Screen.Nest) open() // 방금 연동했으면 바로 측정한다
     }
 
-    fun hatch(species: String, name: String) = change {
-        it.copy(screen = Screen.Goal, hatched = true, pet = PetState(species = species), petName = name, myId = newId(), lastDay = LocalDate.now().toEpochDay(), bornDay = LocalDate.now().toEpochDay())
+    fun hatch(species: String, name: String, persona: String) = change {
+        it.copy(persona = persona, screen = Screen.Goal, hatched = true, pet = PetState(species = species), petName = name, myId = newId(), lastDay = LocalDate.now().toEpochDay(), bornDay = LocalDate.now().toEpochDay())
     }
 
     fun hit() = change {
-        it.copy(pet = it.pet.copy(bumps = (it.pet.bumps + 1).coerceAtMost(3)))
+        it.copy(pet = it.pet.copy(bumps = (it.pet.bumps + 1).coerceAtMost(3)), petLine = "")
     }
 
     /** 시연용. 마지막 기록의 다음 날이 지난 것으로 친다. */
-    fun passDay(record: DailyRecord) = change {
-        val date = maxOf(LocalDate.now().toEpochDay() - 1, it.history.lastOrNull()?.day ?: 0) + 1
-        it.afterDay(record, date).copy(screen = Screen.Nest, today = record, impulses = 0)
+    fun passDay(record: DailyRecord) {
+        change {
+            val date = maxOf(LocalDate.now().toEpochDay() - 1, it.history.lastOrNull()?.day ?: 0) + 1
+            it.afterDay(record, date).copy(screen = Screen.Nest, today = record, impulses = 0)
+        }
+        dress()
+    }
+
+    /** 마지막 하루의 기록에 어울리는 못생긴 모습과 상황별 대사를 AI가 정한다. AI를 못 쓰면 골라 둔 모습과 정해 둔 말 그대로다. */
+    private fun dress() {
+        val now = _state.value ?: return
+        val log = now.history.lastOrNull()
+        dressing?.cancel()
+        if (!now.ai || !now.hatched) return
+        dressing = viewModelScope.launch {
+            val today = LocalDate.now()
+            val day = log?.let { LocalDate.ofEpochDay(it.day) } ?: today
+            val detail = if (now.demo(today)) null else withContext(Dispatchers.Default) { Usage(getApplication()).detail(day) }
+            val spent = notices.value.filter { it.day == minOf(day, today) }
+            val look = try {
+                Claude.look(now.copy(history = listOfNotNull(log)), today, listOfNotNull(detail), spent)
+            } catch (e: TalkFailed) {
+                return@launch
+            }
+            change { if (it.history.lastOrNull() == log) it.copy(pet = it.pet.withQuirks(look.quirks, Random(day.toEpochDay())), petLine = look.line, lines = look.lines) else it }
+        }
+    }
+
+    fun setAi(on: Boolean) {
+        change { it.copy(ai = on, petLine = "", lines = emptyMap()) }
+        dress()
+    }
+
+    /** 시연용. 실제 결제 없이 별만 늘어난다. */
+    fun addStars(count: Int) = change { it.copy(stars = it.stars + count) }
+
+    fun answer(notice: Notice, impulse: Boolean) {
+        noticeBook.replace(notice) { it.copy(impulse = impulse) }
+        // shortcut: 답한 날의 충동 소비로 센다. 어제 결제를 오늘 답하면 오늘 것이 된다.
+        if (impulse) addImpulse(1)
+    }
+
+    /** 새 알림이 오면 AI가 종류를 나누고 한마디 한다. */
+    private suspend fun readNotices(): Unit = notices.collect { list ->
+        val now = _state.value ?: return@collect
+        val fresh = list.lastOrNull()?.takeIf { it.sort.isEmpty() && System.currentTimeMillis() - it.time < FreshMillis } ?: return@collect
+        if (!now.ai || !now.hatched || !tried.add(fresh.time)) return@collect
+        viewModelScope.launch {
+            val read = try {
+                Claude.read(now, fresh, list - fresh)
+            } catch (e: TalkFailed) {
+                return@launch
+            }
+            noticeBook.replace(fresh) { it.copy(sort = read.sort, note = read.line) }
+            if (fresh.kind != NoticeKind.Pay) change { it.copy(petLine = read.line) }
+        }
     }
 
     fun finishWeek(next: Screen) {
@@ -215,20 +309,63 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val friend = readCode(message) ?: return "올바른 초대 코드가 아닙니다"
         val now = _state.value ?: return null
         if (friend.id == now.myId) return "내 초대 코드입니다"
-        val friends = now.friends.adding(friend) ?: return "둥지 인원이 가득 찼습니다"
+        val friends = now.friends.adding(friend) ?: return "이웃은 세 명까지 추가할 수 있습니다"
         change { it.copy(friends = friends) }
         return null
     }
 
     fun removeFriend(id: String) = change { state -> state.copy(friends = state.friends.filter { it.id != id }) }
 
-    /** 발표용 예시 친구를 부르거나 돌려보낸다. */
+    /** 발표용 예시 이웃을 부르거나 돌려보낸다. */
     fun toggleExamples() = change { state ->
         val real = state.friends - exampleFriends.toSet()
         state.copy(friends = if (real.size < state.friends.size) real else (real + exampleFriends).take(MaxFriends))
     }
 
-    fun reset() = change { AppState() }
+    fun openChat() {
+        val now = _state.value ?: return
+        if (_chat.value.talks.isEmpty()) _chat.value = Chat(listOf(Talk(petLines(now.pet, now.petLine, now.lines).first(), mine = false)))
+        goTo(Screen.Chat)
+    }
+
+    fun setPersona(persona: String) {
+        change { it.copy(persona = persona, petLine = "", lines = emptyMap()) }
+        clearChat()
+        dress()
+    }
+
+    /** [text]가 null이면 답을 받지 못한 마지막 말을 다시 보낸다. */
+    fun send(text: String?) {
+        val now = _state.value ?: return
+        val before = _chat.value
+        if (before.waiting || !now.ai) return
+        val talks = if (text == null) before.talks else before.talks + Talk(text, mine = true)
+        _chat.value = Chat(talks, waiting = true)
+        talking = viewModelScope.launch {
+            _chat.value = try {
+                val today = LocalDate.now()
+                val details = withContext(Dispatchers.Default) {
+                    val usage = Usage(getApplication())
+                    (0L until TalkDays).mapNotNull { usage.detail(today.minusDays(it)) }
+                }
+                Chat(talks + Talk(Claude.reply(now.brief(today, details, notices.value, talks.first().text), talks), mine = false))
+            } catch (e: TalkFailed) {
+                Chat(talks, error = e.message)
+            }
+        }
+    }
+
+    private fun clearChat() {
+        talking?.cancel()
+        _chat.value = Chat()
+    }
+
+    fun reset() {
+        clearChat()
+        dressing?.cancel()
+        noticeBook.clear()
+        change { AppState() }
+    }
 
     private fun change(transform: (AppState) -> AppState) = _state.update { it?.let(transform)?.grown(LocalDate.now()) }
 }

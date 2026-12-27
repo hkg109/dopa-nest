@@ -67,7 +67,7 @@ class Letters(val small: LetterSheet, val big: LetterSheet) {
                 // 색은 그릴 때 입히므로 투명도만 남겨 메모리를 4분의 1로 줄인다.
                 return LetterSheet(drawn.extractAlpha().asImageBitmap().also { drawn.recycle() }, columns, letters, widths.split(",").map(String::toInt))
             }
-            return Letters(sheet(R.drawable.core_letters_small, 49, small, smallWidths), sheet(R.drawable.core_letters_big, 14, big, bigWidths))
+            return Letters(sheet(R.drawable.core_letters_small, 49, small, smallWidths), sheet(R.drawable.core_letters_big, 20, big, bigWidths))
         }
     }
 }

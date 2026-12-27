@@ -9,14 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppRulesTest {
-    private val badDay = DailyRecord(phoneMinutes = 420, impulseCount = 2, sleepMinutes = 300)
+    private val badDay = DailyRecord(phoneMinutes = 420, impulseCount = 3, sleepMinutes = 300)
     private val goodDay = DailyRecord(phoneMinutes = 180, impulseCount = 0, sleepMinutes = 480)
     private val start = AppState(hatched = true, pet = PetState("red"), petName = "땡땡이", myId = "me", friends = exampleFriends)
 
     @Test
-    fun `발표 시연 순서대로 워스트가 됐다가 베스트가 된다`() {
+    fun `발표 시연 순서대로 홀림몬이 됐다가 반짝몬이 된다`() {
         val bad = start.afterDay(badDay, 1)
-        assertEquals(PetState("red", 3, 3, 3, mood = 1), bad.pet)
+        assertEquals(PetState("red", 3, 3, 3, mood = 1), bad.pet.copy(quirks = emptySet()))
+        assertEquals(6, bad.pet.quirks.size)
         assertEquals(-30, bad.weekChange)
 
         val hit = bad.afterWeek().let { it.copy(pet = it.pet.copy(bumps = 3)) }

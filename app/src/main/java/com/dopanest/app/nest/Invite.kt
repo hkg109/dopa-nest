@@ -1,6 +1,7 @@
 package com.dopanest.app.nest
 
 import com.dopanest.app.core.PetState
+import com.dopanest.app.core.Quirk
 import com.dopanest.app.core.wearing
 import com.dopanest.app.core.worn
 import com.dopanest.app.shop.clothes
@@ -18,6 +19,7 @@ fun Member.toCode(): String {
     val p = pet
     val body = listOf(
         id, name, p.species, p.eyeStage, p.loadStage, p.bodyStage, p.bumps, p.itemId.orEmpty(), p.mood, if (p.bandage) 1 else 0, weekChange, p.growth,
+        p.quirks.joinToString(",") { it.name },
     ).joinToString("\t")
     return Prefix + Base64.getUrlEncoder().withoutPadding().encodeToString("$body\t${checksum(body)}".toByteArray())
 }
@@ -30,9 +32,10 @@ fun readCode(message: String): Member? = runCatching {
     require(checksum(body) == text.substringAfterLast("\t"))
     val part = body.split("\t")
     fun number(at: Int, range: IntRange) = part[at].toInt().also { require(it in range) }
-    require(part.size == 12 && part[0].isNotEmpty() && part[1].length in 1..8 && part[2] in species)
+    require(part.size in 12..13 && part[0].isNotEmpty() && part[1].length in 1..8 && part[2] in species)
     val pet = PetState(
         part[2], number(3, 0..3), number(4, 0..3), number(5, 0..3), number(6, 0..3), part[7].ifEmpty { null }, number(8, 0..4), number(9, 0..1) == 1, number(11, 0..3),
+        part.getOrElse(12) { "" }.split(",").mapNotNull { name -> Quirk.entries.find { it.name == name } }.toSet(),
     )
     Member(part[0], part[1], pet.wearing(pet.worn.filterTo(mutableSetOf()) { id -> clothes.any { it.id == id } }), number(10, -1000..1000))
 }.getOrNull()

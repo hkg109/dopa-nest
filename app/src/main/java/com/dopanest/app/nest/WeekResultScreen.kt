@@ -59,10 +59,10 @@ private val WorstColor = Color(0xFFB3271D)
 
 /** DP-8 주간 재판. 7일 점수 변화로 정하지만 숫자는 보여주지 않는다. */
 @Composable
-fun WeekResultScreen(me: Member, friends: List<Member>, onHitWorst: () -> Unit, onDone: () -> Unit) {
+fun WeekResultScreen(me: Member, friends: List<Member>, bestLine: String?, onHitWorst: () -> Unit, onDone: () -> Unit) {
     val result = remember { weekResult(me, friends) }
     var reward by remember { mutableStateOf(false) }
-    if (reward) BestReward(result.best.pet, onDone) else Trial(result, onHitWorst, onReward = { reward = true }, onDone)
+    if (reward) BestReward(result.best.pet, bestLine ?: "봤지? 다 네 덕분이야!", onDone) else Trial(result, onHitWorst, onReward = { reward = true }, onDone)
 }
 
 @Composable
@@ -102,10 +102,10 @@ private fun Trial(result: WeekResult, onHitWorst: () -> Unit, onReward: () -> Un
         Image(painterResource(R.drawable.nest_trial_front), null, Modifier.size(u * 390, u * 600))
         if (judged && result.best.isMe) Confetti()
         if (judged) {
-            Sign("베스트", BestColor, -4f, Modifier.offset(u * 46, u * 492))
-            if (result.worst != null) Sign("워스트", WorstColor, 7f, Modifier.offset(u * 254, u * 492))
+            Sign("반짝몬", BestColor, -4f, Modifier.offset(u * 46, u * 492))
+            if (result.worst != null) Sign("홀림몬", WorstColor, 7f, Modifier.offset(u * 254, u * 492))
         }
-        Title("주간 재판", top = 44.dp)
+        Title("도깨비 재판", top = 44.dp)
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().painted(Plate.Sheet, 28.dp).navigationBarsPadding()
@@ -116,10 +116,10 @@ private fun Trial(result: WeekResult, onHitWorst: () -> Unit, onReward: () -> Un
                 Label("판결을 준비하고 있습니다", 20, Modifier.padding(top = 30.dp))
             } else {
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
-                    Verdict("베스트 ${result.best.name}", result.best.pet.bestReason, BestColor, Modifier.weight(1f))
+                    Verdict("반짝몬 ${result.best.name}", result.best.pet.bestReason, BestColor, Modifier.weight(1f))
                     val worst = result.worst
-                    if (worst != null) Verdict("워스트 ${worst.name}", worst.pet.worstReason, WorstColor, Modifier.weight(1f))
-                    else Verdict("워스트 없음", "모두가 목표를\n달성한 한 주", SubInk, Modifier.weight(1f))
+                    if (worst != null) Verdict("홀림몬 ${worst.name}", worst.pet.worstReason, WorstColor, Modifier.weight(1f))
+                    else Verdict("홀림몬 없음", "모두가 약속을\n지킨 한 주", SubInk, Modifier.weight(1f))
                 }
                 when {
                     result.worst?.isMe == true -> PaintButton("벌칙 받기", onHitWorst, Modifier.fillMaxWidth())
@@ -148,7 +148,7 @@ private fun Verdict(title: String, reason: String, color: Color, modifier: Modif
     }
 
 @Composable
-private fun BestReward(pet: PetState, onDone: () -> Unit) {
+private fun BestReward(pet: PetState, line: String, onDone: () -> Unit) {
     val pop = remember { Animatable(0.4f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
     Box(Modifier.fillMaxSize()) {
@@ -157,9 +157,9 @@ private fun BestReward(pet: PetState, onDone: () -> Unit) {
             Modifier.fillMaxWidth().padding(24.dp, 64.dp, 24.dp, 0.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Lettering("주간 베스트", 36)
+            Lettering("이번 주 반짝몬", 36)
             Label("한정 아이템 도깨비 감투를 획득했습니다", 18, color = Gold)
-            SpeechBubble("봤지? 다 네 덕분이야!", Modifier.fillMaxWidth())
+            SpeechBubble(line, Modifier.fillMaxWidth())
         }
         NestPet(
             (if (BestHatId in pet.worn) pet else pet.toggled(BestHatId)).copy(bandage = false),

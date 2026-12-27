@@ -54,21 +54,21 @@ fun GoalScreen(goals: Goals, onSave: (Goals) -> Unit) {
     var phone by rememberSaveable { mutableIntStateOf(goals.phoneMinutes) }
     var sleep by rememberSaveable { mutableIntStateOf(goals.sleepMinutes) }
 
-    Page("목표 설정") {
-        Label("지키고 싶은 하루 목표를 정하세요\n목표를 지킬수록 요괴가 건강해집니다", 17, Modifier.fillMaxWidth(), Cream)
+    Page("도파몬과 약속") {
+        Label("도파몬과 지킬 하루 약속을 정하세요\n약속을 지킬수록 도파몬이 건강해집니다", 17, Modifier.fillMaxWidth(), Cream)
         Card {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                     Label("기록 자동 측정", 19, align = TextAlign.Start)
-                    Label("스마트폰 사용과 수면을 자동으로 기록합니다", 14, color = SubInk, align = TextAlign.Start)
+                    Label("스마트폰과 수면을 자동으로 기록합니다", 14, color = SubInk, align = TextAlign.Start)
                 }
                 if (linked) Label("연동 완료", 17, color = Blue) else PaintButton("연동하기", usage::openSettings, size = 17)
             }
         }
-        Target("스마트폰 사용", "하루", "이하", phone, usual?.phoneAverage, 60..12 * 60) { phone = it }
+        Target("스마트폰", "하루", "이하", phone, usual?.phoneAverage, 60..12 * 60) { phone = it }
         Target("수면", "하루", "이상", sleep, usual?.sleepAverage, 4 * 60..12 * 60) { sleep = it }
         PaintButton("저장", { onSave(Goals(phone, sleep)) }, Modifier.fillMaxWidth())
-        Label("기록은 이 휴대폰에서만 처리하며 외부로 전송하지 않습니다", 15, Modifier.fillMaxWidth(), Cream)
+        Label("기록은 이 스마트폰에 저장됩니다\nClaude AI를 켜면 분석할 기록만 전송합니다", 15, Modifier.fillMaxWidth(), Cream)
     }
 }
 
@@ -77,9 +77,9 @@ private fun Target(name: String, per: String, limit: String, value: Int, usual: 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Label(name, 19, align = TextAlign.Start)
-            Label("$per 목표 $limit", 14, color = SubInk, align = TextAlign.Start)
+            Label("$per 약속 $limit", 14, color = SubInk, align = TextAlign.Start)
         }
-        Stepper("$name 목표", duration(value), 96, value > range.first, value < range.last) { onChange((value + it * StepMinutes).coerceIn(range)) }
+        Stepper("$name 약속", duration(value), 96, value > range.first, value < range.last) { onChange((value + it * StepMinutes).coerceIn(range)) }
     }
     if (usual != null) Label("최근 7일 평균 ${duration(usual)}", 15, color = Blue, align = TextAlign.Start)
 }

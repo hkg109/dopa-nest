@@ -2,6 +2,7 @@ package com.dopanest.app.core
 
 import androidx.datastore.preferences.core.emptyPreferences
 import com.dopanest.app.nest.exampleFriends
+import com.dopanest.app.talk.Cue
 import com.dopanest.app.tracking.DayLog
 import com.dopanest.app.tracking.Goals
 import org.junit.Assert.assertEquals
@@ -13,8 +14,12 @@ class AppStorageTest {
         val state = AppState(
             screen = Screen.Nest,
             hatched = true,
-            pet = PetState("red", eyeStage = 1, loadStage = 2, bodyStage = 3, bumps = 3, itemId = "ribbon", mood = 4, bandage = true),
+            pet = PetState("red", eyeStage = 1, loadStage = 2, bodyStage = 3, bumps = 3, itemId = "ribbon", mood = 4, bandage = true, quirks = setOf(Quirk.Cable, Quirk.Snot)),
             petName = "도깨비",
+            persona = "잔소리 많은 할머니",
+            ai = true,
+            petLine = "또 새벽이야?",
+            lines = mapOf(Cue.Tap1 to "유튜브 또 봤지?", Cue.Best to "나 상 받았어"),
             stars = 120,
             owned = setOf("toy_duck", "ribbon"),
             score = 20,

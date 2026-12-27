@@ -44,11 +44,11 @@ fun TodayCard(today: DailyRecord?, goals: Goals, impulses: Int, modifier: Modifi
             Label("오늘의 기록", 18)
             if (onClick != null) Label(if (today == null) "연동하기" else "자세히", 16, color = Blue)
         }
-        if (today == null) Label("사용 기록을 연동하면 스마트폰 사용과 수면을 자동으로 측정합니다", 15, Modifier.fillMaxWidth(), SubInk, TextAlign.Start)
+        if (today == null) Label("사용 기록을 연동하면 스마트폰과 수면을 자동으로 기록합니다", 15, Modifier.fillMaxWidth(), SubInk, TextAlign.Start)
         else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            Metric("스마트폰", duration(today.phoneMinutes), "목표 ${duration(goals.phoneMinutes)}", today.phoneMinutes, goals.phoneMinutes, Modifier.weight(1f))
-            Metric("수면", duration(today.sleepMinutes), "목표 ${duration(goals.sleepMinutes)}", today.sleepMinutes, goals.sleepMinutes, Modifier.weight(1f))
-            Metric("충동 소비", "${today.impulseCount + impulses}건", "목표 0건", null, 0, Modifier.weight(0.8f))
+            Metric("스마트폰", duration(today.phoneMinutes), "약속 ${duration(goals.phoneMinutes)}", today.phoneMinutes, goals.phoneMinutes, Modifier.weight(1f))
+            Metric("수면", duration(today.sleepMinutes), "약속 ${duration(goals.sleepMinutes)}", today.sleepMinutes, goals.sleepMinutes, Modifier.weight(1f))
+            Metric("충동 소비", "${today.impulseCount + impulses}건", "약속 0건", null, 0, Modifier.weight(0.8f))
         }
     }
 }
@@ -70,9 +70,9 @@ private fun Metric(name: String, value: String, goal: String, now: Int?, target:
 /** 내 기록. 나에게만 보이고 친구에게는 보이지 않는다. */
 @Composable
 fun RecordsScreen(
-    today: DailyRecord?, goals: Goals, history: List<DayLog>, impulses: Int,
+    today: DailyRecord?, goals: Goals, history: List<DayLog>, impulses: Int, notices: List<Notice>,
     onImpulse: (count: Int) -> Unit, onGoal: () -> Unit, onLink: () -> Unit, onDone: () -> Unit,
-) = Page("내 기록", onDone) {
+) = Page("도파민 기록", onDone) {
     TodayCard(today, goals, impulses, Modifier, onOpen = null, onLink = onLink)
     Card {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -95,7 +95,8 @@ fun RecordsScreen(
         else if (sleep) WeekChart(days, goals.sleepMinutes) { it.sleepMinutes }
         else WeekChart(days, goals.phoneMinutes) { it.phoneMinutes }
     }
-    PaintButton("목표 설정", onGoal, Modifier.fillMaxWidth(), main = false)
+    NoticeCard(notices)
+    PaintButton("약속 정하기", onGoal, Modifier.fillMaxWidth(), main = false)
 }
 
 @Composable

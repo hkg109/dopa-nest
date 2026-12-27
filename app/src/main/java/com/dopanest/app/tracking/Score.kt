@@ -20,7 +20,7 @@ fun calculateDay(score: Int, record: DailyRecord, goals: Goals = Goals()): DayRe
     val sleep = timePoints(goals.sleepMinutes - record.sleepMinutes)
     val change = phone + spend + sleep
     val newScore = (score + change).coerceIn(0, 100)
-    return DayResult(newScore, change, (newScore / 20).coerceAtMost(4), stageOf(phone), stageOf(spend), stageOf(sleep))
+    return DayResult(newScore, change, (newScore / 20).coerceAtMost(4), stageOf(phone), record.impulseCount.coerceIn(0, 3), stageOf(sleep))
 }
 
 /** 목표를 지키면 +10, 어긴 시간이 1시간 미만이면 0, 그다음은 1시간마다 -5(최대 -10) */

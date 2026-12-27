@@ -51,12 +51,12 @@ fun IslandScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, o
     Box(Modifier.fillMaxSize()) {
         Background(R.drawable.island_bg)
         Fireflies()
-        Title("우리 섬")
+        Title("도깨비 섬")
         Row(Modifier.align(Alignment.TopCenter).padding(top = 116.dp), Arrangement.spacedBy(8.dp)) {
-            Label("주간 재판", 18, color = Cream)
+            Label("도깨비 재판", 18, color = Cream)
             Label(if (daysLeft == 0) "오늘 밤" else "${daysLeft}일 전", 18, color = Gold)
         }
-        Label("매주 일요일 밤 베스트와 워스트를 선정합니다", 15, Modifier.align(Alignment.TopCenter).padding(top = 142.dp), Cream)
+        Label("매주 일요일 밤 반짝몬과 홀림몬을 선정합니다", 15, Modifier.align(Alignment.TopCenter).padding(top = 142.dp), Cream)
         Box(Modifier.offset(4.dp, 172.dp).size(382.dp, 394.dp).graphicsLayer { translationY = float * 6.dp.toPx() }) {
             Image(painterResource(R.drawable.island_isle), "둥지들이 모인 섬", Modifier.fillMaxSize())
             (friends.zip(spots) + (me to mySpot)).forEach { (member, spot) ->
@@ -80,7 +80,7 @@ fun IslandScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, o
                     ) { Label(member.name, 18) }
                 }
             }
-            if (friends.size < MaxFriends) PaintButton("친구 초대", onInvite, Modifier.fillMaxWidth())
+            if (friends.size < MaxFriends) PaintButton("이웃 초대", onInvite, Modifier.fillMaxWidth())
         }
     }
 }

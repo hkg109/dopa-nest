@@ -30,6 +30,7 @@ import com.dopanest.app.tracking.NoticeKind
 import com.dopanest.app.tracking.Notices
 import com.dopanest.app.tracking.Usage
 import com.dopanest.app.tracking.calculateDay
+import com.dopanest.app.tracking.met
 import com.dopanest.app.tracking.with
 import java.time.DayOfWeek.MONDAY
 import java.time.LocalDate
@@ -47,7 +48,7 @@ import kotlinx.coroutines.withContext
 
 enum class Screen { Intro, Goal, Shop, Friends, Nest, Chat, Island, My, Records, Closet, Report, WeekResult, Hit, Demo }
 
-/** [screen], [AppState.guilty], [AppState.today]를 뺀 나머지 값은 폰에 저장된다. 값을 추가하면 AppStorage.kt에도 추가한다. */
+/** [screen], [AppState.guilty], [AppState.today], [AppState.greet]를 뺀 나머지 값은 폰에 저장된다. 값을 추가하면 AppStorage.kt에도 추가한다. */
 data class AppState(
     val screen: Screen = Screen.Intro,
     val hatched: Boolean = false,
@@ -83,6 +84,10 @@ data class AppState(
     val impulses: Int = 0,
     /** 오늘 지금까지의 기록. 앱을 열 때마다 새로 재므로 저장하지 않는다. */
     val today: DailyRecord? = null,
+    /** 마지막으로 둥지를 연 날(LocalDate.toEpochDay). 오랜만에 왔는지 알아본다. */
+    val lastOpen: Long = 0,
+    /** 둥지에서 가장 먼저 건넬 말의 상황. 잠깐만 쓰므로 저장하지 않는다. */
+    val greet: Cue? = null,
 ) {
     val me get() = Member(myId, petName, pet, weekChange, isMe = true)
 }
@@ -134,6 +139,21 @@ internal fun AppState.afterOpening(today: LocalDate, records: Map<LocalDate, Dai
     }
     return next
 }
+
+/** 새날에 둥지를 열었을 때 어떤 상황인지 고른다. [wasGrowth]는 지난번에 본 성장 단계, [gap]은 그 뒤로 지난 날수다. */
+internal fun AppState.greeting(before: AppState, wasGrowth: Int, gap: Long): Cue {
+    val days = history.filter { it.day >= bornDay }.takeLast(3)
+    val met = days.isNotEmpty() && history.last() != before.history.lastOrNull() && goals.met(days.last().record)
+    return when {
+        pet.growth > wasGrowth -> Cue.Grown
+        gap >= MissedDays -> Cue.Missed
+        met && before.pet.run { eyeStage + loadStage + bodyStage + bumps } > 0 -> Cue.Recovered
+        met && days.size == 3 && days.all { goals.met(it.record) } -> Cue.Streak
+        else -> Cue.Morning
+    }
+}
+
+private const val MissedDays = 3
 
 /** 한 주를 끝낸다. 내가 베스트면 한정 아이템을 받아 바로 입는다. */
 internal fun AppState.afterWeek(): AppState {
@@ -209,7 +229,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val before = now.history.lastOrNull()
             change {
                 // 시연으로 날짜를 넘긴 뒤에는 입력한 기록을 그대로 보여준다.
-                it.afterOpening(today, records).copy(today = it.today?.takeIf { _ -> it.demo(today) } ?: measured)
+                val next = it.afterOpening(today, records).copy(today = it.today?.takeIf { _ -> it.demo(today) } ?: measured).grown(today)
+                val gap = today.toEpochDay() - it.lastOpen
+                if (!it.hatched || it.screen != Screen.Nest || gap <= 0) next
+                else next.copy(
+                    lastOpen = today.toEpochDay(),
+                    greet = if (it.lastOpen > 0) next.greeting(it, growthOf((it.lastOpen - it.bornDay).toInt()).ordinal, gap)
+                    else if (next.daysTogether(today) == 0) Cue.First else Cue.Morning,
+                )
             }
             // 인터넷이 없어서 대사를 못 받았으면 다음에 둥지를 열 때 다시 받는다.
             if (state.value?.history?.lastOrNull() != before || state.value?.lines.isNullOrEmpty() && dressing?.isActive != true) dress()
@@ -225,12 +252,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun addImpulse(count: Int) = change { it.copy(impulses = (it.impulses + count).coerceIn(0, 99)) }
 
     fun goTo(screen: Screen) {
-        change { it.copy(screen = screen) }
+        // 둥지를 한 번 떠나면 인사는 끝난다.
+        change { it.copy(screen = screen, greet = if (screen == Screen.Nest) it.greet else null) }
         if (screen == Screen.Nest) open() // 방금 연동했으면 바로 측정한다
     }
 
     fun hatch(species: String, name: String, persona: String) = change {
-        it.copy(persona = persona, screen = Screen.Goal, hatched = true, pet = PetState(species = species), petName = name, myId = newId(), lastDay = LocalDate.now().toEpochDay(), bornDay = LocalDate.now().toEpochDay())
+        it.copy(persona = persona, screen = Screen.Goal, hatched = true, pet = PetState(species = species), petName = name, myId = newId(), lastDay = LocalDate.now().toEpochDay(), bornDay = LocalDate.now().toEpochDay(), lastOpen = 0)
     }
 
     fun hit() = change {
@@ -241,7 +269,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun passDay(record: DailyRecord) {
         change {
             val date = maxOf(LocalDate.now().toEpochDay() - 1, it.history.lastOrNull()?.day ?: 0) + 1
-            it.afterDay(record, date).copy(screen = Screen.Nest, today = record, impulses = 0)
+            val next = it.afterDay(record, date).copy(screen = Screen.Nest, today = record, impulses = 0).grown(LocalDate.now())
+            // 특별한 일이 없는 날에는 인사 대신 달라진 모습부터 말한다.
+            next.copy(greet = next.greeting(it, it.pet.growth, gap = 1).takeIf { cue -> cue != Cue.Morning })
         }
         dress()
     }
@@ -267,6 +297,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAi(on: Boolean) {
+        // 동의를 거두면 아직 보내는 중인 요청도 멈춘다.
+        if (!on) talking?.cancel()
         change { it.copy(ai = on, petLine = "", lines = emptyMap()) }
         dress()
     }
@@ -302,7 +334,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (next == Screen.Nest) open()
     }
 
-    fun buy(itemId: String) = change { it.afterBuying(itemId) }
+    fun buy(itemId: String) = change { before ->
+        before.afterBuying(itemId).let { if (it.owned.size > before.owned.size) it.copy(greet = Cue.NewItem) else it }
+    }
 
     fun toggle(itemId: String) = change { it.copy(pet = it.pet.toggled(itemId)) }
 

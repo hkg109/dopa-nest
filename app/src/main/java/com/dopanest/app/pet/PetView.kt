@@ -85,9 +85,12 @@ private fun LivingPet(state: PetState, sample: Int, talk: Any?) {
     val drip by clock.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "눈물")
 
     val shut = remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    // 어릴수록 자주 깜빡이고 몸을 많이 갸웃거린다. 청소년기에는 무심하고, 성체는 차분하다.
+    val blink = listOf(900L..2400L, 1300L..3400L, 2400L..5400L, 1800L..4400L)[state.growth]
+    val lean = listOf(2.4f, 1.6f, 0.6f, 0.9f)[state.growth]
+    LaunchedEffect(blink) {
         while (true) {
-            delay(Random.nextLong(1600, 4200))
+            delay(Random.nextLong(blink.first, blink.last))
             repeat(if (Random.nextInt(4) == 0) 2 else 1) {
                 shut.value = true
                 delay(120)
@@ -119,7 +122,7 @@ private fun LivingPet(state: PetState, sample: Int, talk: Any?) {
             transformOrigin = Feet
             scaleY = 1f + breath * swell
             scaleX = 1f - breath * swell * 0.8f
-            rotationZ = sway * 0.9f
+            rotationZ = sway * lean
         },
     ) {
         val look = looks(state.species)

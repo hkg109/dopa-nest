@@ -31,10 +31,10 @@ class MemoryTest {
     }
 
     @Test
-    fun `적은 성격을 쓰고 비어 있으면 기본 성격을 쓴다`() {
-        assertTrue("관종" in state.brief(today, listOf(detail), emptyList(), "안녕"))
-        val mine = state.copy(persona = "잔소리 많은 할머니").brief(today, listOf(detail), emptyList(), "안녕")
-        assertTrue("잔소리 많은 할머니" in mine && "관종" !in mine)
+    fun `적은 성격을 종족 성격보다 앞에 둔다`() {
+        assertTrue("장난꾸러기" in state.brief(today, listOf(detail), emptyList(), "안녕"))
+        val mine = state.copy(persona = "허세가 심하지만 겁이 많은 성격").brief(today, listOf(detail), emptyList(), "안녕")
+        assertTrue("허세가 심하지만 겁이 많은 성격" in mine && defaultPersona("red") in mine)
     }
 
     @Test

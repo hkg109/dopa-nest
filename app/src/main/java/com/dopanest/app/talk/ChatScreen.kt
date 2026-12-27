@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +99,7 @@ fun AiPopUp(onClose: () -> Unit, onAi: () -> Unit) = PopUp(onClose, buttons = {
 }) {
     Label("Claude AI를 켤까요?", 22)
     Label("켜면 도파몬이 기록을 읽고 말합니다\n아래 내용이 Claude AI로 전송됩니다", 16, color = SubInk)
-    Label("최근 7일의 앱별 사용 시간과 수면 시각\n결제, 배달, 배송 알림의 가게와 금액\n도파몬과 나눈 대화", 16)
+    Label("최근 7일의 앱별 사용 시간과 수면 시각\n결제, 배달, 배송 알림의 종류와 가게 이름\n도파몬과 나눈 대화", 16)
 }
 
 @Composable
@@ -110,7 +111,7 @@ fun PersonaPopUp(persona: String, onClose: () -> Unit, onSave: (String) -> Unit)
             PaintButton("저장", { onSave(draft.trim()) }, Modifier.weight(1f))
         }) {
             Label("도파몬의 성격", 22)
-            PaintField(draft, { draft = it }, "예: 잔소리 많은 할머니", MaxPersona, Modifier.fillMaxWidth())
+            PaintField(draft, { draft = it }, "예: ${remember { personaExamples.random() }}", MaxPersona, Modifier.fillMaxWidth())
             Label("저장하면 새로운 대화를 시작합니다", 14, color = SubInk)
         }
     }

@@ -1,0 +1,383 @@
+diff --git a/app/src/main/java/com/dopanest/app/nest/Friends.kt b/app/src/main/java/com/dopanest/app/nest/Friends.kt
+index 1a5468a..4dfff30 100644
+--- a/app/src/main/java/com/dopanest/app/nest/Friends.kt
++++ b/app/src/main/java/com/dopanest/app/nest/Friends.kt
+@@ -1,53 +1,76 @@
+ package com.dopanest.app.nest
+ 
++import com.dopanest.app.core.Cause
+ import com.dopanest.app.core.PetState
+ 
+-/** 둥지 식구. [weekChange]는 화면에 숫자로 보여주지 않는다. */
+-data class Member(val id: String, val name: String, val pet: PetState, val weekChange: Int, val isMe: Boolean = false)
++/**
++ * 둥지 식구. [weekChange]는 화면에 숫자로 보여주지 않는다.
++ * 이웃은 초대 코드를 만든 순간([madeAt], 분 단위)의 모습이다. 실시간으로 바뀌지 않는다.
++ * [week]는 이 기록이 속한 주의 월요일, [days]는 그 주에 기록한 날수다. [weak]와 [strong]은 그 주에 가장 어긴 습관과 내내 지킨 습관이다.
++ */
++data class Member(
++    val id: String, val name: String, val pet: PetState, val weekChange: Int, val isMe: Boolean = false,
++    val week: Long = 0, val days: Int = 0, val weak: Cause? = null, val strong: Cause? = null, val madeAt: Long = 0,
++) {
++    val isExample get() = week == ExampleWeek
++}
+ 
+ /** 기본 인원 4명에서 나를 뺀 수 */
+ const val MaxFriends = 3
+ 
++/** 예시 이웃은 언제나 같은 주의 기록으로 친다. */
++private const val ExampleWeek = -1L
++
++/** 재판을 받으려면 한 주에 기록해야 하는 날수. 시연에서는 하루면 된다. */
++const val TrialDays = 3
++
+ /** 발표용 예시 이웃. 시연 화면에서 부를 때만 나온다. 점수 변화는 SPEC.md 6장에 있다. */
+ val exampleFriends = listOf(
+-    Member("ex1", "콩이", PetState("green", mood = 2, growth = 1), 0),
+-    Member("ex2", "먹구", PetState("blue", itemId = "ribbon", mood = 3), 10),
+-    Member("ex3", "반디", PetState("green", itemId = "mushroom", mood = 4, growth = 2), 20),
++    Member("ex1", "콩이", PetState("green", eyeStage = 2, mood = 2, growth = 1), 0, week = ExampleWeek, days = 7, weak = Cause.Phone),
++    Member("ex2", "먹구", PetState("blue", itemId = "ribbon", mood = 3), 10, week = ExampleWeek, days = 7, weak = Cause.Sleep, strong = Cause.Spend),
++    Member("ex3", "반디", PetState("green", itemId = "mushroom", mood = 4, growth = 2), 20, week = ExampleWeek, days = 7, strong = Cause.Sleep),
+ )
+ 
+-/** 새 친구는 뒤에 더하고, 이미 있는 친구는 새 모습으로 바꾼다. 자리가 없으면 null이다. */
++/** 새 친구는 뒤에 더하고, 이미 있는 친구는 더 최근에 만든 코드일 때만 바꾼다. 자리가 없으면 null이다. */
+ fun List<Member>.adding(friend: Member): List<Member>? = when {
+-    any { it.id == friend.id } -> map { if (it.id == friend.id) friend else it }
++    any { it.id == friend.id } -> map { if (it.id == friend.id && friend.madeAt >= it.madeAt) friend else it }
+     size < MaxFriends -> this + friend
+     else -> null
+ }
+ 
+-data class WeekResult(val best: Member, val worst: Member?)
++/** 견줄 수 있는 식구가 둘보다 적으면 [best]가 null이고 재판을 미룬다. [left]는 기록이 모자라거나 다른 주라서 빠진 식구다. */
++data class WeekResult(val best: Member?, val worst: Member?, val left: List<Member> = emptyList())
+ 
+-fun weekResult(me: Member, friends: List<Member>): WeekResult {
+-    val all = friends + me
+-    val best = all.maxBy { it.weekChange }
++/**
++ * 같은 주에 [minDays]일 넘게 기록한 식구끼리, 기록한 하루의 평균 점수 변화로 견준다. 며칠 덜 기록했다고 유리하거나 불리하지 않다.
++ * 같으면 이웃이 먼저 뽑힌다. 산 아이템은 결과에 쓰지 않는다.
++ */
++fun weekResult(me: Member, friends: List<Member>, minDays: Int = TrialDays): WeekResult {
++    val (judged, left) = (friends + me).partition { it.isExample || it.week == me.week && it.days >= minDays }
++    if (judged.size < 2) return WeekResult(null, null, left)
++    fun Member.average() = weekChange.toDouble() / days.coerceAtLeast(1)
++    val best = judged.maxBy { it.average() }
+     // 모두의 점수가 오른 주에는 홀림몬(워스트)이 없다.
+-    val worst = all.minBy { it.weekChange }.takeIf { it.weekChange <= 0 && it.id != best.id }
+-    return WeekResult(best, worst?.let { it.copy(pet = it.pet.shabby()) })
++    val worst = judged.minBy { it.average() }.takeIf { it.weekChange <= 0 && it.id != best.id }
++    return WeekResult(best, worst, left)
+ }
+ 
+ /** 벌칙을 주는 식구들. 이웃이 홀림몬이면 내가 가장 먼저 때린다. */
+ fun hitters(guilty: Member, me: Member, friends: List<Member>): List<Member> = (listOf(me) + friends).filter { it.id != guilty.id }
+ 
+-/** 지금 모습이 멀쩡한 도파몬이 홀림몬으로 뽑히면, 이유가 보이도록 꼬질꼬질하게 만든다. */
+-private fun PetState.shabby() = if (maxOf(eyeStage, loadStage, bodyStage) > 0) this else copy(loadStage = 2)
+-
+-val PetState.bestReason: String
+-    get() = when (minOf(eyeStage, loadStage, bodyStage)) {
+-        bodyStage -> "이번 주\n가장 푹 잔 도파몬"
+-        eyeStage -> "이번 주\n눈이 가장 맑은 도파몬"
+-        else -> "이번 주\n충동 소비를 가장 잘 참은 도파몬"
++/** 뽑힌 이유는 마지막 날의 모습이 아니라 한 주 기록으로 정한다. 기록이 없는 이웃에게는 두루뭉술하게 말한다. */
++val Member.bestReason: String
++    get() = when (strong) {
++        Cause.Sleep -> "이번 주\n가장 푹 잔 도파몬"
++        Cause.Phone -> "이번 주\n눈이 가장 맑은 도파몬"
++        Cause.Spend -> "장바구니를 가장\n잘 참은 도파몬"
++        null -> "이번 주\n가장 반짝인 도파몬"
+     }
+ 
+-val PetState.worstReason: String
+-    get() = when (maxOf(eyeStage, loadStage, bodyStage)) {
+-        eyeStage -> "밤새 폰을\n놓지 못한 도파몬"
+-        loadStage -> "충동 소비로\n꼬질꼬질해진 도파몬"
+-        else -> "잠을 가장\n못 잔 도파몬"
++val Member.worstReason: String
++    get() = when (weak) {
++        Cause.Phone -> "알고리즘에 가장\n오래 홀린 도파몬"
++        Cause.Spend -> "장바구니를 가장\n참지 못한 도파몬"
++        Cause.Sleep -> "이불과 가장\n멀어진 도파몬"
++        null -> "이번 주 도파민에\n가장 홀린 도파몬"
+     }
+diff --git a/app/src/main/java/com/dopanest/app/nest/Invite.kt b/app/src/main/java/com/dopanest/app/nest/Invite.kt
+index b0eee7b..d1851f1 100644
+--- a/app/src/main/java/com/dopanest/app/nest/Invite.kt
++++ b/app/src/main/java/com/dopanest/app/nest/Invite.kt
+@@ -1,5 +1,6 @@
+ package com.dopanest.app.nest
+ 
++import com.dopanest.app.core.Cause
+ import com.dopanest.app.core.PetState
+ import com.dopanest.app.core.Quirk
+ import com.dopanest.app.core.wearing
+@@ -14,12 +15,12 @@ private val species = setOf("red", "green", "blue")
+ 
+ private fun checksum(text: String) = CRC32().apply { update(text.toByteArray()) }.value.toString(36)
+ 
+-/** 친구에게 보내는 초대 코드. 이름과 요괴 모습, 주간 비교에 쓸 값만 담는다. 사용 시간과 금액은 넣지 않는다. */
++/** 친구에게 보내는 초대 코드. 이름과 요괴 모습, 주간 비교에 쓸 값만 담는다. 사용 시간과 금액은 넣지 않고, 가장 어긴 습관의 종류만 넣는다. */
+ fun Member.toCode(): String {
+     val p = pet
+     val body = listOf(
+         id, name, p.species, p.eyeStage, p.loadStage, p.bodyStage, p.bumps, p.itemId.orEmpty(), p.mood, if (p.bandage) 1 else 0, weekChange, p.growth,
+-        p.quirks.joinToString(",") { it.name },
++        p.quirks.joinToString(",") { it.name }, week, days.coerceAtMost(7), weak?.name.orEmpty(), strong?.name.orEmpty(), madeAt,
+     ).joinToString("\t")
+     return Prefix + Base64.getUrlEncoder().withoutPadding().encodeToString("$body\t${checksum(body)}".toByteArray())
+ }
+@@ -32,10 +33,15 @@ fun readCode(message: String): Member? = runCatching {
+     require(checksum(body) == text.substringAfterLast("\t"))
+     val part = body.split("\t")
+     fun number(at: Int, range: IntRange) = part[at].toInt().also { require(it in range) }
+-    require(part.size in 12..13 && part[0].isNotEmpty() && part[1].length in 1..8 && part[2] in species)
++    require((part.size in 12..13 || part.size == 18) && part[0].isNotEmpty() && part[1].length in 1..8 && part[2] in species)
+     val pet = PetState(
+         part[2], number(3, 0..3), number(4, 0..3), number(5, 0..3), number(6, 0..3), part[7].ifEmpty { null }, number(8, 0..4), number(9, 0..1) == 1, number(11, 0..3),
+         part.getOrElse(12) { "" }.split(",").mapNotNull { name -> Quirk.entries.find { it.name == name } }.toSet(),
+     )
+-    Member(part[0], part[1], pet.wearing(pet.worn.filterTo(mutableSetOf()) { id -> clothes.any { it.id == id } }), number(10, -1000..1000))
++    fun cause(at: Int) = Cause.entries.find { it.name == part.getOrNull(at) }
++    Member(
++        part[0], part[1], pet.wearing(pet.worn.filterTo(mutableSetOf()) { id -> clothes.any { it.id == id } }), number(10, -1000..1000),
++        week = part.getOrNull(13)?.toLong() ?: 0, days = if (part.size > 14) number(14, 0..7) else 0, weak = cause(15), strong = cause(16),
++        madeAt = part.getOrNull(17)?.toLong() ?: 0,
++    )
+ }.getOrNull()
+diff --git a/app/src/main/java/com/dopanest/app/share/Titles.kt b/app/src/main/java/com/dopanest/app/share/Titles.kt
+new file mode 100644
+index 0000000..3ae2229
+--- /dev/null
++++ b/app/src/main/java/com/dopanest/app/share/Titles.kt
+@@ -0,0 +1,75 @@
++package com.dopanest.app.share
++
++import com.dopanest.app.core.Cause
++import com.dopanest.app.tracking.DayLog
++import com.dopanest.app.tracking.met
++import com.dopanest.app.tracking.stages
++import com.dopanest.app.tracking.weakSpot
++
++/** 하루를 한 단어로 부르는 칭호의 갈래. 새벽 칭호는 시각까지 확인해야 해서 쓰지 않는다. */
++private enum class Kind(val titles: List<String>, val phrases: List<String>) {
++    Phone(
++        listOf("알고리즘의 노예", "무한 스크롤 장인", "배터리의 천적", "화면 속 주민"),
++        listOf("내 눈 못 봤어? 방금까지 여기 있었는데", "눈이 먼저 퇴근했어", "잠깐만, 눈 좀 다시 끼우고"),
++    ),
++    Spend(
++        listOf("택배계의 큰손", "결제의 신", "할인에 약한 자", "지갑 다이어트 전문가"),
++        listOf("꼬질꼬질해도 나는 나야", "날개는 잃었지만 웃음은 남았다", "지갑이 가벼우니 나도 가벼워"),
++    ),
++    Sleep(
++        listOf("잠을 잊은 몬스터", "다크서클 수집가", "이불과의 불화", "수면 부채 보유자"),
++        listOf("이불아, 오늘은 우리 화해하자", "지금 서서 자는 중이야", "다크서클도 패션이라면서"),
++    ),
++    Mixed(
++        listOf("도파민 종합선물세트", "생활 패턴 미아", "오늘도 레전드"),
++        listOf("망한 날은 웃음으로 넘긴다", "이 얼굴, 하루 만에 완성했어", "내일의 나에게 맡긴다"),
++    ),
++    Light(listOf("내일부터 갓생", "생활 패턴 미아"), listOf("거의 다 왔어. 내일은 반짝일 거야", "조금 흐트러졌지만 귀엽지?")),
++    Good(
++        listOf("도파민 청정구역", "갓생 입문자", "생활 습관 모범생", "알고리즘 해방자", "수면의 정석", "장바구니 수호자"),
++        listOf("잘한 날은 자랑해도 돼", "오늘 나 좀 반짝이지?", "이 얼굴이 하루의 증거야"),
++    ),
++}
++
++private fun DayLog.kind(): Kind {
++    val heavy = stages().filterValues { it >= 2 }.keys
++    return when {
++        heavy.size > 1 -> Kind.Mixed
++        heavy.size == 1 -> when (heavy.first()) { Cause.Phone -> Kind.Phone; Cause.Spend -> Kind.Spend; Cause.Sleep -> Kind.Sleep }
++        stages().values.all { it == 0 } -> Kind.Good
++        else -> Kind.Light
++    }
++}
++
++/** 그날의 칭호. 기록을 고쳐도 어울리면 그대로 두고, 최근 세 번 쓴 칭호는 피한다. */
++fun titleOf(log: DayLog, before: List<DayLog>): String {
++    val all = log.kind().titles + when (log.pet?.mood) { 0 -> listOf("도파민에 홀린 자"); 4 -> if (log.kind() == Kind.Good) listOf("반짝이는 하루") else emptyList(); else -> emptyList() }
++    if (log.title in all) return log.title
++    val recent = before.takeLast(3).map { it.title }
++    val fresh = all.filter { it !in recent }.ifEmpty { all }
++    return fresh[Math.floorMod(log.day, fresh.size)]
++}
++
++/** 공유할 때만 쓰는 안전한 한마디. 기록이나 대화 내용은 들어가지 않는다. */
++fun phraseOf(log: DayLog): String = log.kind().phrases.let { it[Math.floorMod(log.day, it.size)] }
++
++/** 한 주에 받는 특별 칭호와 조건. 세 날 이상 기록한 주에만 준다. */
++fun awardsOf(week: List<DayLog>, before: List<DayLog>): List<String> = buildList {
++    if (week.size < 3) return@buildList
++    fun always(cause: Cause) = week.all { it.stages().getValue(cause) == 0 }
++    val met = week.count { it.met() }
++    if (met == week.size) add("꾸준함의 달인")
++    if (before.size >= 3 && met * before.size >= (before.count { it.met() } + 2) * week.size) add("개과천선상")
++    if (week.dropLast(1).any { (it.pet?.mood ?: 2) <= 1 } && (week.last().pet?.mood ?: 2) >= 3) add("부활의 아이콘")
++    if (always(Cause.Phone)) add("알고리즘 해방상")
++    if (always(Cause.Sleep)) add("수면요정상")
++    if (always(Cause.Spend)) add("지갑방어상")
++}
++
++/** 한 주를 대표하는 칭호 하나 */
++fun weekTitle(week: List<DayLog>, before: List<DayLog>): String = awardsOf(week, before).firstOrNull() ?: when (weakSpot(week)) {
++    Cause.Phone -> "알고리즘과 함께한 한 주"
++    Cause.Spend -> "장바구니와 씨름한 한 주"
++    Cause.Sleep -> "이불이 그리웠던 한 주"
++    null -> "도파민 청정 주간"
++}
+diff --git a/app/src/main/java/com/dopanest/app/tracking/Reason.kt b/app/src/main/java/com/dopanest/app/tracking/Reason.kt
+new file mode 100644
+index 0000000..95fa4c2
+--- /dev/null
++++ b/app/src/main/java/com/dopanest/app/tracking/Reason.kt
+@@ -0,0 +1,61 @@
++package com.dopanest.app.tracking
++
++import com.dopanest.app.core.Cause
++import com.dopanest.app.core.DailyRecord
++import com.dopanest.app.core.PetState
++import com.dopanest.app.core.stageOf
++
++/** 습관마다 변하는 부위와 단계 0~3의 모습 */
++val partOf = mapOf(Cause.Phone to "눈", Cause.Spend to "날개와 몸", Cause.Sleep to "몸")
++val habitOf = mapOf(Cause.Phone to "스마트폰", Cause.Spend to "충동 소비", Cause.Sleep to "추정 수면")
++val looksOf = mapOf(
++    Cause.Phone to listOf("눈이 맑고 반짝임", "눈이 충혈됨", "한쪽 눈이 뿅 튀어나옴", "두 눈이 뿅 튀어나옴"),
++    Cause.Spend to listOf("깨끗하고 깔끔함", "꼬질꼬질해짐", "날개가 찢어짐", "파리가 꼬임"),
++    Cause.Sleep to listOf("몸이 탱탱함", "다크서클이 생김", "살이 조금 빠짐", "홀쭉하고 초점이 없음"),
++)
++
++/** 한 부위가 왜 이런 모습인지. [gap]은 약속과의 차이, [recover]는 내일 돌아오는 조건이다. */
++data class Reason(val cause: Cause, val stage: Int, val look: String, val record: String, val goal: String, val gap: String, val recover: String)
++
++fun amountOf(cause: Cause, record: DailyRecord): String = when (cause) {
++    Cause.Phone -> duration(record.phoneMinutes)
++    Cause.Spend -> "${record.impulseCount}건"
++    Cause.Sleep -> duration(record.sleepMinutes)
++}
++
++fun goalOf(cause: Cause, goals: Goals): String = when (cause) {
++    Cause.Phone -> "${duration(goals.phoneMinutes)} 이하"
++    Cause.Spend -> "0건"
++    Cause.Sleep -> "${duration(goals.sleepMinutes)} 이상"
++}
++
++/** 그날 기록과 그날의 약속으로 부위별 이유를 만든다. 회복 조건은 지금 약속([now])을 따른다. */
++fun reasons(log: DayLog, now: Goals): List<Reason> {
++    val goals = log.goals ?: now
++    val (phone, count, sleep) = log.record
++    return Cause.entries.map { cause ->
++        val gap = when (cause) {
++            Cause.Phone -> if (phone > goals.phoneMinutes) "${duration(phone - goals.phoneMinutes)} 초과" else "약속 지킴"
++            Cause.Spend -> if (count > 0) "${count}건 초과" else "약속 지킴"
++            Cause.Sleep -> if (sleep < goals.sleepMinutes) "${duration(goals.sleepMinutes - sleep)} 부족" else "약속 지킴"
++        }
++        val stage = log.stages().getValue(cause)
++        Reason(cause, stage, looksOf.getValue(cause)[stage], amountOf(cause, log.record), goalOf(cause, goals), gap, recovery(cause, stage, now))
++    }
++}
++
++private fun recovery(cause: Cause, stage: Int, goals: Goals) = when (cause) {
++    Cause.Phone -> "오늘 ${duration(goals.phoneMinutes)} 이하로 쓰면 내일 눈이 " + if (stage == 0) "계속 맑습니다" else "돌아옵니다"
++    Cause.Spend -> "오늘 충동 소비가 없으면 내일 날개가 " + if (stage == 0) "계속 멀쩡합니다" else "돌아옵니다"
++    Cause.Sleep -> "오늘 밤 ${duration(goals.sleepMinutes)} 이상 자면 몸이 " + if (stage == 0) "계속 탱탱합니다" else "돌아옵니다"
++}
++
++/** 오늘 지금까지의 진행 상황. 어제 모습은 바꾸지 않는다. */
++fun progress(cause: Cause, today: DailyRecord, goals: Goals): String = when (cause) {
++    Cause.Phone -> (goals.phoneMinutes - today.phoneMinutes).let { if (it >= 0) "${duration(it)} 남음" else "${duration(-it)} 초과" }
++    Cause.Spend -> if (today.impulseCount == 0) "지키는 중" else "${today.impulseCount}건 초과"
++    Cause.Sleep -> (goals.sleepMinutes - today.sleepMinutes).let { if (it <= 0) "지킴" else "${duration(it)} 부족" }
++}
++
++/** 그 부위에 붙은 조각들 */
++fun PetState.extras(cause: Cause): List<String> = if (stageOf(cause) == 0) emptyList() else quirks.filter { it.cause == cause }.map { it.words }
+diff --git a/app/src/main/java/com/dopanest/app/tracking/Report.kt b/app/src/main/java/com/dopanest/app/tracking/Report.kt
+index d372983..cb780f8 100644
+--- a/app/src/main/java/com/dopanest/app/tracking/Report.kt
++++ b/app/src/main/java/com/dopanest/app/tracking/Report.kt
+@@ -1,19 +1,66 @@
+ package com.dopanest.app.tracking
+ 
++import com.dopanest.app.core.Cause
+ import com.dopanest.app.core.DailyRecord
++import com.dopanest.app.core.PetState
+ import kotlin.math.abs
+ 
+-/** 하루치 기록. [day]는 LocalDate.toEpochDay 값이다. */
+-data class DayLog(val day: Long, val record: DailyRecord)
++/**
++ * 하루치 기록과 그날의 모습. [day]는 LocalDate.toEpochDay 값이다.
++ * [goals]는 그날의 약속이라서 나중에 약속을 바꿔도 지난 결과가 바뀌지 않는다.
++ * [pet]이 null이면 모습을 저장하기 전이거나 도파몬을 만나기 전의 기록이다. 없는 모습을 지어내지 않는다.
++ * [moved]는 그날 실제로 움직인 내부 점수다. 지난 기록을 고칠 때 점수를 되돌리는 데 쓴다.
++ */
++data class DayLog(
++    val day: Long, val record: DailyRecord, val goals: Goals? = null, val pet: PetState? = null, val moved: Int = 0, val title: String = "",
++)
+ 
+-/** 지난 기간과 비교할 수 있게 두 주를 보관한다. */
++/** 처음 열었을 때 거슬러 읽는 날수. 안드로이드가 최근 기록만 보관한다. */
+ const val KeptDays = 14
+ 
+-fun List<DayLog>.with(log: DayLog) = (filter { it.day != log.day } + log).sortedBy { it.day }.takeLast(KeptDays)
++/** 모습과 연속 달성을 보려고 한 해를 보관한다. */
++private const val KeptLogs = 366
++
++fun List<DayLog>.with(log: DayLog) = (filter { it.day != log.day } + log).sortedBy { it.day }.takeLast(KeptLogs)
+ 
+ fun Goals.met(record: DailyRecord) =
+     record.phoneMinutes <= phoneMinutes && record.sleepMinutes >= sleepMinutes && record.impulseCount == 0
+ 
++/** 그날의 약속으로 따진다. 약속이 저장되지 않은 옛 기록은 [now]로 따진다. */
++fun DayLog.met(now: Goals = Goals()) = (goals ?: now).met(record)
++
++/** 그날 기록의 원인별 단계 */
++fun DayLog.stages(): Map<Cause, Int> = calculateDay(0, record, goals ?: Goals()).let {
++    mapOf(Cause.Phone to it.eyeStage, Cause.Spend to it.loadStage, Cause.Sleep to it.bodyStage)
++}
++
++private fun List<DayLog>.total(cause: Cause) = sumOf { it.stages().getValue(cause) }
++
++/** 한 주 동안 가장 많이 어긴 습관. 모두 지켰으면 null이다. 같으면 스마트폰, 소비, 수면 순서다. */
++fun weakSpot(week: List<DayLog>): Cause? = Cause.entries.maxBy { week.total(it) }.takeIf { week.total(it) > 0 }
++
++/** 한 주 내내 지킨 습관. 없으면 null이다. 같으면 수면, 스마트폰, 소비 순서다. */
++fun strongSpot(week: List<DayLog>): Cause? =
++    if (week.isEmpty()) null else listOf(Cause.Sleep, Cause.Phone, Cause.Spend).firstOrNull { week.total(it) == 0 }
++
++private fun DayLog.health() = (pet?.mood ?: 2) - stages().values.sum() * 5
++
++fun List<DayLog>.healthiest(): DayLog? = maxByOrNull { it.health() }
++fun List<DayLog>.shabbiest(): DayLog? = minByOrNull { it.health() }
++
++/** 약속을 모두 지킨 날. [now]는 지금 이어지는 날수, [best]는 가장 길었던 날수다. 기록이 없는 날은 지킨 것도 어긴 것도 아니다. */
++data class Streak(val total: Int, val now: Int, val best: Int)
++
++fun streakOf(logs: List<DayLog>, goals: Goals): Streak {
++    var now = 0
++    var best = 0
++    for (log in logs) {
++        now = if (log.met(goals)) now + 1 else 0
++        best = maxOf(best, now)
++    }
++    return Streak(logs.count { it.met(goals) }, now, best)
++}
++
+ /** 남이 아니라 과거의 나와 비교한다. 비교할 기록이 없으면 change 값들이 null이다. */
+ data class Report(
+     val days: List<DayLog>, val metDays: Int, val phoneAverage: Int, val sleepAverage: Int, val impulses: Int,
+@@ -28,7 +75,7 @@ fun report(history: List<DayLog>, goals: Goals, count: Int = 7): Report? {
+     val phone = days.average { it.phoneMinutes }
+     val sleep = days.average { it.sleepMinutes }
+     return Report(
+-        days, days.count { goals.met(it.record) }, phone, sleep, days.sumOf { it.record.impulseCount },
++        days, days.count { it.met(goals) }, phone, sleep, days.sumOf { it.record.impulseCount },
+         if (before.isEmpty()) null else phone - before.average { it.phoneMinutes },
+         if (before.isEmpty()) null else sleep - before.average { it.sleepMinutes },
+     )

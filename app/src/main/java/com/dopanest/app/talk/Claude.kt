@@ -57,10 +57,10 @@ object Claude {
         val choices = state.pet.quirkChoices()
         val text = mapOf("type" to "string")
         val looks = if (choices.isEmpty()) emptyMap() else mapOf("looks" to mapOf("type" to "array", "items" to text + ("enum" to choices.map { it.name })))
-        val answer = pick(state.lookBrief(today, details, notices), "이 하루에 어울리게 써줘.", looks + ("line" to text) + Cue.entries.associate { it.name to text })
+        val answer = pick(state.lookBrief(today, details, notices), "이 하루에 어울리게 써줘.", looks + ("line" to text) + askedCues.associate { it.name to text })
         fun line(name: String) = answer.optString(name).replace("\n", " ").trim().take(MaxLine)
         val names = answer.optJSONArray("looks")?.run { List(length()) { optString(it) } }.orEmpty()
-        return Look(names.mapNotNull { name -> choices.find { it.name == name } }, line("line"), Cue.entries.associateWith { line(it.name) }.filterValues { it.isNotEmpty() })
+        return Look(names.mapNotNull { name -> choices.find { it.name == name } }, line("line"), askedCues.associateWith { line(it.name) }.filterValues { it.isNotEmpty() })
     }
 
     /** 방금 온 알림의 종류를 나누고 한마디 한다. */

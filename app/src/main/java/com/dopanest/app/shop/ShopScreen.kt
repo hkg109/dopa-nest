@@ -76,7 +76,7 @@ fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId
     val keeper = remember { Animatable(0f) }
     val shownStars by animateIntAsState(stars, tween(700), label = "별")
     fun has(item: Goods) = if (item.id == UndoId) undoUsed else item.id in owned
-    // 물건을 팔면 주인이 신나서 들썩인다.
+    // 물건을 팔면 상점 도깨비가 신나서 들썩인다.
     LaunchedEffect(bought) {
         if (bought > 0) repeat(3) {
             keeper.animateTo(1f, tween(90))

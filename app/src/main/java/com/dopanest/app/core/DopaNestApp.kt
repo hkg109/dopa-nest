@@ -122,6 +122,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 myName = state.petName,
                 petLine = state.petLine,
                 lines = state.lines,
+                greet = state.greet,
                 today = state.today,
                 goals = state.goals,
                 impulses = state.impulses,

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,9 @@ import com.dopanest.app.core.look
 import com.dopanest.app.core.painted
 import com.dopanest.app.core.press
 import com.dopanest.app.pet.PetView
+import com.dopanest.app.talk.Cue
+import com.dopanest.app.talk.SpeechBubble
+import com.dopanest.app.talk.says
 
 /** 친구 목록과 초대. [onAdd]는 못 넣은 이유를 돌려주고, 성공하면 null이다. */
 @Composable
@@ -117,6 +121,7 @@ fun VisitScreen(friend: Member, onRemove: () -> Unit, onClose: () -> Unit) {
         Title("${friend.name} 둥지", onBack = onClose)
         Label("${friend.pet.growthName}, ${friend.pet.look}", 18, Modifier.align(Alignment.TopCenter).padding(top = 116.dp), Cream)
         NestPet(friend.pet, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp).requiredWidth(400.dp), branch = true)
+        SpeechBubble(friend.pet.says(Cue.Visit), Modifier.align(Alignment.TopCenter).padding(top = 150.dp).width(300.dp))
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp, 14.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             PaintButton("내 둥지로 이동", onClose, Modifier.fillMaxWidth())
             PaintButton("이웃 삭제", { asking = true }, Modifier.fillMaxWidth(), main = false, size = 17)

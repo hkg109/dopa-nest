@@ -51,6 +51,7 @@ private val History = stringPreferencesKey("history")
 private val WeekDays = intPreferencesKey("week_days")
 private val Impulses = intPreferencesKey("impulses")
 private val BornDay = longPreferencesKey("born_day")
+private val LastOpen = longPreferencesKey("last_open")
 private val LastDay = longPreferencesKey("last_day")
 private val Species = stringPreferencesKey("species")
 private val EyeStage = intPreferencesKey("eye_stage")
@@ -76,6 +77,7 @@ internal fun AppState.toPreferences(): Preferences = mutablePreferencesOf(
     Score to score,
     WeekChange to weekChange,
     LastDay to lastDay,
+    LastOpen to lastOpen,
     BornDay to bornDay,
     PhoneGoal to goals.phoneMinutes,
     SleepGoal to goals.sleepMinutes,
@@ -111,6 +113,7 @@ internal fun Preferences.toAppState(): AppState {
         score = this[Score] ?: default.score,
         weekChange = this[WeekChange] ?: default.weekChange,
         lastDay = this[LastDay] ?: default.lastDay,
+        lastOpen = this[LastOpen] ?: default.lastOpen,
         bornDay = this[BornDay] ?: default.bornDay,
         goals = Goals(this[PhoneGoal] ?: default.goals.phoneMinutes, this[SleepGoal] ?: default.goals.sleepMinutes),
         history = this[History].orEmpty().lines().filter { it.isNotEmpty() }.map { line ->

@@ -54,6 +54,7 @@ import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.PaintField
 import com.dopanest.app.talk.MaxPersona
+import com.dopanest.app.talk.personaExamples
 import com.dopanest.app.core.PetState
 import com.dopanest.app.core.Plate
 import com.dopanest.app.core.StarBurst
@@ -195,7 +196,7 @@ private fun NameSheet(onDone: (String, String) -> Unit) {
     ) {
         if (named) {
             Label("${name.trim()}의 성격 (비워도 됩니다)", 18)
-            PaintField(persona, { persona = it }, "예: 잔소리 많은 할머니", MaxPersona, Modifier.fillMaxWidth())
+            PaintField(persona, { persona = it }, "예: ${remember { personaExamples.random() }}", MaxPersona, Modifier.fillMaxWidth())
             PaintButton("시작하기", { onDone(name.trim(), persona.trim()) }, Modifier.fillMaxWidth())
         } else {
             Label("도파몬 이름", 18)

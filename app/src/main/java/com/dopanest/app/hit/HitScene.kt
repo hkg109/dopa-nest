@@ -71,6 +71,7 @@ import com.dopanest.app.pet.PetView
 import com.dopanest.app.pet.pawAt
 import com.dopanest.app.pet.growthScale
 import com.dopanest.app.talk.Cue
+import com.dopanest.app.talk.says
 import com.dopanest.app.talk.SpeechBubble
 import kotlin.math.PI
 import kotlin.math.cos
@@ -111,7 +112,7 @@ fun HitScene(guilty: Member, hitters: List<Member>, ownedToys: Set<String>, line
     var picked by remember { mutableStateOf(toys[0]) }
     var turn by remember { mutableIntStateOf(-1) }
     var done by remember { mutableStateOf(false) }
-    var line by remember { mutableStateOf(lines[Cue.Before] ?: "살살 해줘…") }
+    var line by remember { mutableStateOf(lines[Cue.Before] ?: guilty.pet.says(Cue.Before)) }
     var bursts by remember { mutableIntStateOf(0) }
     var landings by remember { mutableIntStateOf(0) }
     val stage = remember { Stage() }
@@ -131,7 +132,7 @@ fun HitScene(guilty: Member, hitters: List<Member>, ownedToys: Set<String>, line
         if (!started) return@LaunchedEffect
         for (i in turns.indices) {
             turn = i
-            val (friend, toy) = turns[i]
+            val toy = turns[i].second
             stage.hit(
                 powers[i], toy,
                 onImpact = {
@@ -139,10 +140,8 @@ fun HitScene(guilty: Member, hitters: List<Member>, ownedToys: Set<String>, line
                     bursts++
                     sounds.play(toy, 1.15f - powers[i] * 0.15f)
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    val cry = if (i == turns.lastIndex) lines[Cue.Hit3] ?: "나 날아간다아아!"
-                    else if (i == 0) lines[Cue.Hit1] ?: "아야! ${friend.name} 너무해!"
-                    else lines[Cue.Hit2] ?: "으앙, 또야?!"
-                    line = "${toy.word} $cry"
+                    val cue = if (i == turns.lastIndex) Cue.Hit3 else if (i == 0) Cue.Hit1 else Cue.Hit2
+                    line = "${toy.word} ${lines[cue] ?: guilty.pet.says(cue)}"
                 },
                 onTap = {
                     bursts++
@@ -155,7 +154,7 @@ fun HitScene(guilty: Member, hitters: List<Member>, ownedToys: Set<String>, line
                 },
             )
         }
-        line = lines[Cue.After] ?: if (guilty.isMe) "너 때문에 맞았잖아! 그래도 나, 너 없이는 못 살아." else "두고 봐! 다음 주에는 내가 반짝몬이야!"
+        line = lines[Cue.After] ?: if (guilty.isMe) guilty.pet.says(Cue.After) else "두고 봐! 다음 주에는 내가 반짝몬이야!"
         done = true
     }
 

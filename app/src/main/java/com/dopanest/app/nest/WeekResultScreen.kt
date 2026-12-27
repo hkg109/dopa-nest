@@ -49,7 +49,10 @@ import com.dopanest.app.core.worn
 import com.dopanest.app.pet.PetView
 import com.dopanest.app.shop.BestHatId
 import com.dopanest.app.shop.toggled
+import com.dopanest.app.talk.Cue
 import com.dopanest.app.talk.SpeechBubble
+import com.dopanest.app.talk.Words
+import com.dopanest.app.talk.says
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -64,12 +67,12 @@ fun WeekResultScreen(me: Member, friends: List<Member>, bestLine: String?, onHit
     var reward by remember { mutableStateOf(false) }
     // 누가 뽑혔든 홀림몬이 있으면 벌칙 장면까지 보여준다.
     val next = { result.worst?.let(onHitWorst) ?: onDone() }
-    if (reward) BestReward(result.best.pet, bestLine ?: "봤지? 다 네 덕분이야!", if (result.worst != null) "벌칙 주러 가기" else "확인", next)
-    else Trial(result, onReward = { reward = true }, next)
+    if (reward) BestReward(result.best.pet, bestLine ?: me.pet.says(Cue.Best), if (result.worst != null) "벌칙 주러 가기" else "확인", next)
+    else Trial(me, result, onReward = { reward = true }, next)
 }
 
 @Composable
-private fun Trial(result: WeekResult, onReward: () -> Unit, onNext: () -> Unit) {
+private fun Trial(me: Member, result: WeekResult, onReward: () -> Unit, onNext: () -> Unit) {
     var judged by remember { mutableStateOf(false) }
     val rise = remember { Animatable(1f) }
     val bang = remember { Animatable(0f) }
@@ -117,7 +120,9 @@ private fun Trial(result: WeekResult, onReward: () -> Unit, onNext: () -> Unit) 
         ) {
             if (!judged) {
                 Label("판결을 준비하고 있습니다", 20, Modifier.padding(top = 30.dp))
+                Words("\"${me.pet.says(Cue.Trial)}\"", 17, Modifier.padding(top = 12.dp))
             } else {
+                if (result.worst?.isMe == true) Words("\"${me.pet.says(Cue.Worst)}\"", 17, Modifier.padding(bottom = 10.dp))
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
                     Verdict("반짝몬 ${result.best.name}", result.best.pet.bestReason, BestColor, Modifier.weight(1f))
                     val worst = result.worst

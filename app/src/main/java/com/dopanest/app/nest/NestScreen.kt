@@ -1,5 +1,6 @@
 package com.dopanest.app.nest
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +63,7 @@ import com.dopanest.app.core.press
 import com.dopanest.app.talk.Cue
 import com.dopanest.app.talk.SpeechBubble
 import com.dopanest.app.talk.petLines
+import com.dopanest.app.talk.says
 import com.dopanest.app.tracking.Goals
 import com.dopanest.app.tracking.TodayCard
 import kotlinx.coroutines.coroutineScope
@@ -70,10 +73,21 @@ import kotlinx.coroutines.launch
 private const val DemoPressMillis = 3000L
 private const val TalkMillis = 2800L
 
+/** 건드렸을 때의 몸짓. [hop]은 뛰는 높이, [lean]은 갸웃거리는 각도다. [sulks]면 여러 번 건드렸을 때 고개를 돌린다. */
+private class Manner(val hop: Float, val hops: Int, val lean: Float, val squash: Float, val sulks: Boolean = false)
+
+/** 유아기는 작게 폴짝, 아동기는 신나서 두 번, 청소년기는 무심하게, 성체는 느긋하게 움직인다. */
+private val manners = listOf(Manner(18f, 1, 9f, 0.2f), Manner(36f, 2, 5f, 0.18f), Manner(7f, 1, -4f, 0.07f, sulks = true), Manner(22f, 1, 3f, 0.12f))
+
+private val cheers = setOf(Cue.First, Cue.Morning, Cue.Missed, Cue.Grown, Cue.Recovered, Cue.Streak, Cue.NewItem)
+private const val PokeTaps = 5
+private const val PokeMillis = 1500L
+private const val SulkMillis = 1600L
+
 /** DP-4 둥지. 내 요괴를 톡 누르면 말하고, 3초 동안 누르면 시연 화면이 열린다. */
 @Composable
 fun NestScreen(
-    myPet: PetState, myName: String, petLine: String, lines: Map<Cue, String>, today: DailyRecord?, goals: Goals, impulses: Int,
+    myPet: PetState, myName: String, petLine: String, lines: Map<Cue, String>, greet: Cue?, today: DailyRecord?, goals: Goals, impulses: Int,
     onGo: (Screen) -> Unit, onTalk: () -> Unit,
 ) {
     var lineIndex by remember { mutableIntStateOf(0) }
@@ -82,23 +96,43 @@ fun NestScreen(
     val bounce = remember { Animatable(1f) }
     val hop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val says = petLines(myPet, petLine, lines)
-    val line = says[lineIndex % says.size]
+    val lean = remember { Animatable(0f) }
+    val turn = remember { Animatable(1f) }
+    var lastTap by remember { mutableLongStateOf(0L) }
+    var taps by remember { mutableIntStateOf(0) }
+    val poked = taps >= PokeTaps
+    val says = petLines(myPet, petLine, lines, greet)
+    val line = if (poked) myPet.says(Cue.Poke) else says[lineIndex % says.size]
+    val manner = manners[myPet.growth]
 
-    // 움츠렸다가 폴짝 뛰고, 착지하며 출렁인다.
-    suspend fun squish() = coroutineScope {
-        bounce.animateTo(0.82f, tween(90))
-        launch { bounce.animateTo(1.1f, tween(130)) }
-        hop.animateTo(1f, tween(170, easing = LinearOutSlowInEasing))
-        hop.animateTo(0f, tween(150, easing = FastOutLinearInEasing))
-        bounce.snapTo(0.84f)
+    // 움츠렸다가 폴짝 뛰고, 착지하며 출렁인다. 뛰는 높이와 횟수, 갸웃거리는 정도는 성장 단계마다 다르다.
+    suspend fun squish(times: Int = manner.hops) = coroutineScope {
+        launch {
+            lean.animateTo(manner.lean, tween(180))
+            lean.animateTo(0f, spring(0.4f, Spring.StiffnessLow))
+        }
+        repeat(times) {
+            bounce.animateTo(1f - manner.squash, tween(90))
+            launch { bounce.animateTo(1f + manner.squash / 2, tween(130)) }
+            hop.animateTo(manner.hop, tween(170, easing = LinearOutSlowInEasing))
+            hop.animateTo(0f, tween(150, easing = FastOutLinearInEasing))
+            bounce.snapTo(1f - manner.squash)
+        }
         bounce.animateTo(1f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessMedium))
     }
+    // 삐져서 고개를 휙 돌렸다가 슬그머니 돌아온다.
+    suspend fun sulk() {
+        turn.animateTo(-1f, tween(260))
+        delay(SulkMillis)
+        turn.animateTo(1f, tween(420))
+    }
     // 눈, 짐, 몸이 하나씩 변할 때마다 한 번 뛰고 말한다.
-    LaunchedEffect(myPet, petLine) {
+    LaunchedEffect(myPet, petLine, greet) {
         lineIndex = 0
+        taps = 0
         talks++
-        squish()
+        // 반갑거나 자랑할 일이 있으면 한 번 더 뛴다.
+        squish(manner.hops + if (greet in cheers) 1 else 0)
     }
     LaunchedEffect(talks) {
         talking = true
@@ -108,9 +142,13 @@ fun NestScreen(
 
     val openDemo by rememberUpdatedState { onGo(Screen.Demo) }
     val talk = {
-        lineIndex++
+        val now = SystemClock.uptimeMillis()
+        // 삐져 있는 동안에는 눌러도 풀리지 않는다.
+        if (now - lastTap < PokeMillis) taps++ else taps = 1
+        lastTap = now
+        if (taps < PokeTaps) lineIndex++
         talks++
-        scope.launch { squish() }
+        scope.launch { if (taps >= PokeTaps && manner.sulks) { if (turn.value == 1f) sulk() } else squish() }
         Unit
     }
     Box(Modifier.fillMaxSize()) {
@@ -125,8 +163,9 @@ fun NestScreen(
             petModifier = Modifier
                 .graphicsLayer {
                     scaleY = bounce.value
-                    scaleX = 2f - bounce.value
-                    translationY = -hop.value * 34.dp.toPx()
+                    scaleX = (2f - bounce.value) * turn.value
+                    rotationZ = lean.value
+                    translationY = -hop.value.dp.toPx()
                     transformOrigin = TransformOrigin(0.5f, 0.9f)
                 }
                 .semantics {

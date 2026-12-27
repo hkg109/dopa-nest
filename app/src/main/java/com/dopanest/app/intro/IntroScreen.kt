@@ -58,8 +58,8 @@ import com.dopanest.app.R
 import com.dopanest.app.core.Background
 import com.dopanest.app.core.Blue
 import com.dopanest.app.core.Fireflies
-import com.dopanest.app.core.Ink
 import com.dopanest.app.core.Label
+import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.PetState
 import com.dopanest.app.core.Plate
@@ -120,13 +120,13 @@ fun IntroScreen(onDone: (species: String, name: String) -> Unit) {
             Background(if (night) R.drawable.intro_bg_night else R.drawable.intro_bg_morning)
         }
         if (phase == Night) Fireflies()
-        Label(
+        Lettering(
             when (phase) {
                 Night -> "너와 함께할\n도깨비불을 골라줘"
                 Naming -> "요괴가 태어났습니다"
                 else -> "아침이 밝았습니다"
             },
-            30, Modifier.align(Alignment.TopCenter).padding(top = if (phase == Morning || phase == Cracking) 214.dp else 88.dp), if (phase == Night) Color.White else Ink,
+            36, Modifier.align(Alignment.TopCenter).padding(top = if (phase == Morning || phase == Cracking) 214.dp else 88.dp),
         )
 
         val lift by animateDpAsState(if (phase == Naming) 226.dp else 96.dp, tween(500), label = "둥지 높이")

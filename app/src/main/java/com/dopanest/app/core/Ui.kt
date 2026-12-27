@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
@@ -36,12 +37,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
@@ -52,26 +62,25 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dopanest.app.R
+import kotlin.math.sin
 
 val Ink = Color(0xFF33304A)
-val SubInk = Color(0xFF66637C)
-/** 기록, 친구, MY처럼 그림 없는 화면의 바탕 */
-val Surface = Color(0xFFF3F6FB)
+val SubInk = Color(0xFF66564A)
 val Cream = Color(0xFFFFF6E0)
 val Gold = Color(0xFFFFD76A)
 val Blue = Color(0xFF1476C6)
 val DeepBlue = Color(0xFF0A4577)
 
-/** 카드와 버튼의 색. [lift]면 바닥에서 살짝 떠 보인다. */
-enum class Plate(val fill: Color, val line: Color, val lift: Boolean = false) {
-    White(Color.White, Color(0xFFE1E6EF), lift = true),
-    Main(Blue, Blue),
-    Sky(Color(0xFFE5F1FB), Color(0xFFE5F1FB)),
-    Pick(Color(0xFFE5F1FB), Blue),
-    Field(Color(0xFFF3F6FB), Color(0xFFD5DCE8)),
-    Off(Color(0xFFE9ECF2), Color(0xFFE9ECF2)),
-    /** 화면 아래에 붙는 판. 아래 모서리는 화면 밖으로 나간다. */
-    Sheet(Color.White, Color(0xFFE1E6EF)),
+/** 붓으로 칠한 판의 색. 시안의 색 그대로다. [under]는 아래로 비치는 두께다. */
+enum class Plate(val fill: Color, val shade: Color, val line: Color, val under: Color?, val light: Color = Color.White) {
+    White(Color(0xFFFFF6E0), Color(0xFFE3C993), Color(0xFF6B4A33), Color(0xFF4A3226)),
+    Main(Color(0xFF1476C6), Color(0xFF0A4577), Color(0xFF0C4A7E), Color(0xFF0A3558), Color(0xFF7CC4F7)),
+    Sky(Color(0xFFCFEAF7), Color(0xFF8CC4E0), Color(0xFF2C7FB5), null),
+    Pick(Color(0xFFCFEAF7), Color(0xFF8CC4E0), Color(0xFF1476C6), Color(0xFF1476C6)),
+    Field(Color(0xFFFFFCF2), Color(0xFFEAD9B4), Color(0xFF8A6A4A), null),
+    Off(Color(0xFFE6DCC6), Color(0xFFCDBF9F), Color(0xFFA08C6E), null),
+    Sheet(Color(0xFFFFF6E0), Color(0xFFEAD9B4), Color(0xFF6B4A33), null),
 }
 
 /** 화면을 꽉 채우는 배경. 폰 비율이 달라도 땅이 잘리지 않게 아래를 맞춘다. */
@@ -81,21 +90,65 @@ fun Background(@DrawableRes image: Int) = Image(
     contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
 )
 
-/** 카드, 버튼, 탭이 모두 쓰는 반듯한 판 */
-fun Modifier.painted(plate: Plate = Plate.White, corner: Dp = 16.dp, line: Color = plate.line) = drawBehind {
-    val round = CornerRadius(minOf(corner.toPx(), size.minDimension / 2))
-    val area = if (plate == Plate.Sheet) size.copy(height = size.height + round.y * 2) else size
-    if (plate.lift) drawRoundRect(Color(0x1433304A), Offset(0f, 2.dp.toPx()), area, round)
-    drawRoundRect(plate.fill, Offset.Zero, area, round)
-    drawRoundRect(line, Offset.Zero, area, round, Stroke((if (plate == Plate.Pick) 2 else 1).dp.toPx()))
+/** 손으로 그은 것처럼 살짝 구불거리는 둥근 네모 */
+private fun wobbly(size: Size, corner: Float, unit: Float): Path {
+    val round = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(minOf(corner, size.minDimension / 2)))) }
+    val measure = PathMeasure().apply { setPath(round, true) }
+    val count = (measure.length / (7 * unit)).toInt().coerceAtLeast(12)
+    val points = List(count) {
+        val at = measure.getPosition(measure.length * it / count)
+        at + Offset(sin(it * 2.1f + size.width) + sin(it * 0.9f), sin(it * 1.7f + size.height) + sin(it * 0.7f + 2f)) * (0.75f * unit)
+    }
+    return Path().apply {
+        val first = (points[0] + points[1]) / 2f
+        moveTo(first.x, first.y)
+        for (i in 1..count) {
+            val p = points[i % count]
+            val middle = (p + points[(i + 1) % count]) / 2f
+            quadraticTo(p.x, p.y, middle.x, middle.y)
+        }
+        close()
+    }
 }
 
-/** 누르면 살짝 작아진다. */
+/** 붓으로 칠한 판. 버튼, 카드, 탭이 모두 이것을 쓴다. */
+fun Modifier.painted(plate: Plate = Plate.White, corner: Dp = 18.dp, line: Color = plate.line) = drawWithCache {
+    val u = 1.dp.toPx()
+    val shape = wobbly(size, corner.toPx(), u)
+    val w = size.width
+    val h = size.height
+    val brush = (h * 0.11f).coerceIn(2.5f * u, 9 * u)
+    val shade = Path().apply {
+        moveTo(w * 0.03f, h * 0.62f)
+        quadraticTo(w * 0.04f, h * 0.9f, w * 0.12f + 8 * u, h * 0.9f)
+        lineTo(w * 0.42f, h * 0.91f)
+        moveTo(w * 0.09f, h * 0.76f)
+        quadraticTo(w * 0.12f, h * 0.79f, w * 0.27f, h * 0.78f)
+    }
+    val reach = minOf(w * 0.2f, 58 * u)
+    val shine = Path().apply {
+        moveTo(w - reach * 1.35f, h * 0.13f)
+        quadraticTo(w - reach * 0.55f, h * 0.12f, w - 9 * u, h * 0.42f)
+        moveTo(w - reach * 1.05f, h * 0.26f)
+        quadraticTo(w - reach * 0.6f, h * 0.27f, w - reach * 0.35f, h * 0.44f)
+    }
+    onDrawBehind {
+        plate.under?.let { translate(top = 5 * u) { drawPath(shape, it) } }
+        drawPath(shape, plate.fill)
+        clipPath(shape) {
+            drawPath(shade, plate.shade.copy(alpha = 0.6f), style = Stroke(brush, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(shine, plate.light.copy(alpha = 0.75f), style = Stroke(brush * 0.55f, cap = StrokeCap.Round))
+        }
+        drawPath(shape, line, style = Stroke(3 * u, join = StrokeJoin.Round))
+    }
+}
+
+/** 누르면 쏙 들어갔다가 통 튀어나온다. */
 @Composable
 fun Modifier.press(label: String? = null, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = Spring.StiffnessMedium), label = "누름")
+    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(0.4f, Spring.StiffnessMedium), label = "누름")
     return graphicsLayer { scaleX = scale; scaleY = scale }
         .clickable(touch, null, enabled, label, role, onClick)
 }
@@ -104,10 +157,11 @@ fun Modifier.press(label: String? = null, enabled: Boolean = true, role: Role = 
 fun PaintButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolean = true, enabled: Boolean = true, size: Int = 20) = Box(
     modifier.press(enabled = enabled, onClick = onClick)
         .painted(if (!enabled) Plate.Off else if (main) Plate.Main else Plate.White)
-        .heightIn(min = if (size >= 20) 54.dp else 44.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+        .heightIn(min = if (size >= 20) 56.dp else 44.dp).padding(horizontal = 14.dp, vertical = 6.dp),
     contentAlignment = Alignment.Center,
 ) {
-    Label(text, size - 1, color = if (!enabled) SubInk else if (main) Color.White else Ink)
+    if (enabled && main) Lettering(text, size, top = Color.White, bottom = Color(0xFFE4F3FF), edge = DeepBlue, playful = false)
+    else Label(text, size, color = if (enabled) Ink else Color(0xFF7A6D58))
 }
 
 // 아이콘. 32×32 칸에 그린 선 그림이다.
@@ -136,26 +190,30 @@ fun Icon(path: String, modifier: Modifier = Modifier, color: Color = SubInk) {
 /** 네모난 아이콘 버튼. 뒤로 가기와 메뉴에 쓴다. */
 @Composable
 fun IconButton(icon: String, name: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
-    modifier.size(48.dp, 46.dp).semantics { contentDescription = name }.press(onClick = onClick).painted(corner = 14.dp),
+    modifier.size(48.dp, 46.dp).semantics { contentDescription = name }.press(onClick = onClick).painted(corner = 16.dp),
     contentAlignment = Alignment.Center,
 ) { Icon(icon, Modifier.size(22.dp), Ink) }
 
-/** 화면 맨 위 제목. 그림이 깔린 화면에서는 [color]를 밝게 준다. */
+/** 화면 맨 위 제목. 시안처럼 위에서 [top]만큼 내려온다. */
 @Composable
-fun Title(text: String, modifier: Modifier = Modifier, top: Dp = 50.dp, color: Color = Ink, onBack: (() -> Unit)? = null) = Box(modifier.fillMaxWidth().padding(top = top).height(48.dp)) {
-    Label(text, 24, Modifier.align(Alignment.Center).padding(horizontal = 70.dp), color)
-    if (onBack != null) IconButton(BackIcon, "뒤로 가기", Modifier.padding(start = 20.dp), onBack)
+fun Title(text: String, modifier: Modifier = Modifier, top: Dp = 54.dp, onBack: (() -> Unit)? = null) = Box(modifier.fillMaxWidth().padding(top = top).height(48.dp)) {
+    Lettering(text, 34, Modifier.align(Alignment.Center).padding(horizontal = 70.dp))
+    if (onBack != null) IconButton(BackIcon, "뒤로 가기", Modifier.padding(start = 18.dp), onBack)
 }
 
-/** 그림 없이 카드만 놓는 화면. 기록, 목표, 리포트, 친구, MY가 쓴다. */
+/** 숲 그림 위에 카드를 놓는 화면. 기록, 목표, 리포트, 친구, MY가 쓴다. */
 @Composable
-fun Page(title: String, onBack: (() -> Unit)? = null, tabs: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize().background(Surface).then(if (tabs) Modifier.aboveTabs() else Modifier.navigationBarsPadding())
-        .verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
-    Arrangement.spacedBy(14.dp),
-) {
-    Title(title, Modifier.requiredWidth(390.dp), onBack = onBack)
-    content()
+fun Page(title: String, onBack: (() -> Unit)? = null, tabs: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
+    Background(R.drawable.friends_bg)
+    Fireflies()
+    Column(
+        Modifier.fillMaxSize().then(if (tabs) Modifier.aboveTabs() else Modifier.navigationBarsPadding())
+            .verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        Arrangement.spacedBy(16.dp),
+    ) {
+        Title(title, Modifier.requiredWidth(390.dp), onBack = onBack)
+        content()
+    }
 }
 
 @Composable
@@ -165,8 +223,8 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 /** 확인 창. 바깥을 눌러도 닫힌다. */
 @Composable
 fun PopUp(onClose: () -> Unit, buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val pop = remember { Animatable(0.94f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, spring(stiffness = Spring.StiffnessMedium)) }
+    val pop = remember { Animatable(0.7f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(0.5f, Spring.StiffnessMediumLow)) }
     Box(
         Modifier.fillMaxSize().background(Color(0xAA12182E)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
         contentAlignment = Alignment.Center,
@@ -189,9 +247,6 @@ private val tabs = listOf(
     Tab("섬", IslandIcon, Screen.Island), Tab("MY", MyIcon, Screen.My),
 )
 
-/** 바탕이 밝은 화면. 상태 표시줄 글자를 어둡게 바꾼다. */
-val Screen.isPlain get() = this != Screen.Intro && this != Screen.WeekResult && this != Screen.Hit
-
 val Screen.hasTabs get() = tabs.any { it.screen == this }
 
 /** 아래 탭이 차지하는 높이만큼 비운다. */
@@ -199,20 +254,21 @@ val Screen.hasTabs get() = tabs.any { it.screen == this }
 fun Modifier.aboveTabs() = navigationBarsPadding().padding(bottom = 76.dp)
 
 @Composable
-fun TabBar(now: Screen, modifier: Modifier = Modifier, onSelect: (Screen) -> Unit) = Row(
-    modifier.fillMaxWidth().background(Color.White).drawBehind { drawRect(Plate.White.line, size = size.copy(height = 1.dp.toPx())) }
-        .navigationBarsPadding().height(76.dp).padding(horizontal = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    tabs.forEach { tab ->
-        val on = tab.screen == now
-        Column(
-            Modifier.weight(1f).height(62.dp).semantics { contentDescription = "${tab.name} 탭"; selected = on }
-                .press(role = Role.Tab) { if (!on) onSelect(tab.screen) },
-            Arrangement.Center, Alignment.CenterHorizontally,
-        ) {
-            Icon(tab.icon, Modifier.size(25.dp), if (on) Blue else Color(0xFF8B89A0))
-            Label(tab.name, 14, Modifier.padding(top = 4.dp), if (on) Blue else SubInk)
+fun TabBar(now: Screen, modifier: Modifier = Modifier, onSelect: (Screen) -> Unit) = Box(modifier.fillMaxWidth()) {
+    // 판의 둥근 모서리와 옆 테두리가 화면 밖으로 나가게 조금 크게 그린다.
+    Spacer(Modifier.matchParentSize().offset(y = 2.dp).graphicsLayer { scaleX = 1.06f }.painted(Plate.Sheet, 2.dp))
+    Row(Modifier.navigationBarsPadding().padding(10.dp, 9.dp, 10.dp, 5.dp), Arrangement.spacedBy(4.dp)) {
+        tabs.forEach { tab ->
+            val on = tab.screen == now
+            Column(
+                Modifier.weight(1f).height(62.dp).semantics { contentDescription = "${tab.name} 탭"; selected = on }
+                    .press(role = Role.Tab) { if (!on) onSelect(tab.screen) }
+                    .then(if (on) Modifier.painted(Plate.Sky, 16.dp) else Modifier),
+                Arrangement.Center, Alignment.CenterHorizontally,
+            ) {
+                Icon(tab.icon, Modifier.size(27.dp), if (on) DeepBlue else SubInk)
+                Label(tab.name, 14, Modifier.padding(top = 3.dp), if (on) DeepBlue else SubInk)
+            }
         }
     }
 }

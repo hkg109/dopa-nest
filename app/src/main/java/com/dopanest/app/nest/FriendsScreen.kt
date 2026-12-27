@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,16 +22,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dopanest.app.R
+import com.dopanest.app.core.Background
 import com.dopanest.app.core.Blue
-import com.dopanest.app.core.Card
+import com.dopanest.app.core.Cream
+import com.dopanest.app.core.Fireflies
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Page
 import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.PopUp
 import com.dopanest.app.core.SubInk
+import com.dopanest.app.core.Title
 import com.dopanest.app.core.growthName
 import com.dopanest.app.core.look
 import com.dopanest.app.core.painted
@@ -44,7 +55,7 @@ fun FriendsScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, 
     var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
     Box(Modifier.fillMaxSize()) {
         Page("친구", tabs = true) {
-            if (friends.isEmpty()) Label("등록된 친구가 없습니다", 17, Modifier.padding(vertical = 34.dp).fillMaxWidth(), SubInk)
+            if (friends.isEmpty()) Label("등록된 친구가 없습니다", 18, Modifier.padding(vertical = 34.dp).fillMaxWidth(), Cream)
             friends.forEach { friend ->
                 Row(
                     Modifier.fillMaxWidth().press("둥지 방문") { onVisit(friend) }.painted(corner = 20.dp).height(96.dp).padding(horizontal = 14.dp),
@@ -59,10 +70,10 @@ fun FriendsScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, 
                 }
             }
             Column(
-                Modifier.fillMaxWidth().painted(corner = 20.dp).padding(18.dp),
+                Modifier.fillMaxWidth().dashed().padding(20.dp, 20.dp),
                 Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally,
             ) {
-                Label("초대 코드를 주고받아 친구를 추가하세요", 16, color = SubInk)
+                Label("초대 코드를 주고받아 친구를 추가하세요", 17, color = Cream)
                 PaintButton("초대 코드 보내기", { share(context, me) }, Modifier.fillMaxWidth())
                 PaintButton("받은 코드 붙여넣기", {
                     val copied = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }
@@ -82,6 +93,13 @@ fun FriendsScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, 
     }
 }
 
+private fun Modifier.dashed() = drawBehind {
+    drawRoundRect(
+        Color(0xFFC2935A), cornerRadius = CornerRadius(20.dp.toPx()),
+        style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(13.dp.toPx(), 10.dp.toPx()))),
+    )
+}
+
 /** 메신저를 고르는 창을 연다. 코드는 클립보드에도 복사해 둔다. */
 private fun share(context: Context, me: Member) {
     val message = "[dopa-nest] ${me.name} 둥지에 초대합니다.\n이 메시지를 복사한 뒤 친구 탭에서 '받은 코드 붙여넣기'를 누르세요.\n${me.toCode()}"
@@ -94,16 +112,12 @@ private fun share(context: Context, me: Member) {
 fun VisitScreen(friend: Member, onRemove: () -> Unit, onClose: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        Page("${friend.name} 둥지", onBack = onClose) {
-            NestPanel(Modifier.height(380.dp)) {
-                NestPet(friend.pet, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).width(310.dp))
-            }
-            Card {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Label(friend.pet.look, 18)
-                    Label(friend.pet.growthName, 16, color = SubInk)
-                }
-            }
+        Background(R.drawable.nest_bg)
+        Fireflies()
+        Title("${friend.name} 둥지", onBack = onClose)
+        Label("${friend.pet.growthName}, ${friend.pet.look}", 18, Modifier.align(Alignment.TopCenter).padding(top = 116.dp), Cream)
+        NestPet(friend.pet, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp).requiredWidth(400.dp), branch = true)
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp, 14.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             PaintButton("내 둥지로 이동", onClose, Modifier.fillMaxWidth())
             PaintButton("친구 삭제", { asking = true }, Modifier.fillMaxWidth(), main = false, size = 17)
         }

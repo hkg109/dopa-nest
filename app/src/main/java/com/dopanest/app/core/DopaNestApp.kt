@@ -77,13 +77,13 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
     val nestPet = rememberSteppedPet(state.pet, visible = state.screen == Screen.Nest)
     var visiting by remember { mutableStateOf<Member?>(null) }
 
-    // 밝은 화면에서는 상태 표시줄 글자를 어둡게, 숲 그림 위에서는 밝게 한다.
+    // 아래 탭이 있는 화면은 바닥이 밝아서 내비게이션 버튼을 어둡게 한다.
     val activity = LocalActivity.current
-    val plain = state.screen.isPlain
-    LaunchedEffect(plain) {
+    val lightBottom = state.screen.hasTabs && visiting == null
+    LaunchedEffect(lightBottom) {
         activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }?.run {
-            isAppearanceLightStatusBars = plain
-            isAppearanceLightNavigationBars = plain
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = lightBottom
         }
     }
 
@@ -112,7 +112,6 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
             Screen.Nest -> NestScreen(
                 myPet = nestPet,
                 myName = state.petName,
-                days = state.daysTogether(LocalDate.now()),
                 today = state.today,
                 goals = state.goals,
                 impulses = state.impulses,
@@ -126,7 +125,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 onHome = goToNest,
                 onInvite = { viewModel.goTo(Screen.Friends) },
             )
-            Screen.My -> MyScreen(state.pet, state.petName, state.goals, { viewModel.goTo(Screen.Goal) }, { viewModel.goTo(Screen.Records) })
+            Screen.My -> MyScreen(state.pet, state.petName, state.daysTogether(LocalDate.now()), state.goals, { viewModel.goTo(Screen.Goal) }, { viewModel.goTo(Screen.Records) })
             Screen.Goal -> GoalScreen(state.goals, onSave = viewModel::setGoals)
             Screen.Records -> RecordsScreen(
                 today = state.today,

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dopanest.app.core.Card
+import com.dopanest.app.core.Cream
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Page
 import com.dopanest.app.core.PaintButton
@@ -24,7 +25,7 @@ import com.dopanest.app.pet.PetView
 @Composable
 fun ReportScreen(pet: PetState, history: List<DayLog>, weekDays: Int, goals: Goals, hasFriends: Boolean, onNext: () -> Unit) = Page("주간 리포트") {
     val week = remember(history, weekDays, goals) { report(history, goals, weekDays) }
-    if (week == null) Label("이번 주에 측정한 기록이 없습니다", 17, Modifier.padding(vertical = 60.dp).fillMaxWidth(), SubInk)
+    if (week == null) Label("이번 주에 측정한 기록이 없습니다", 17, Modifier.padding(vertical = 60.dp).fillMaxWidth(), Cream)
     else {
         Card {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

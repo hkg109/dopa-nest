@@ -3,6 +3,9 @@ package com.dopanest.app.core
 import android.content.res.Resources
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +42,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // 앱의 글자는 글꼴이 아니라 글자 그림이다. core_letters_*.webp에 칸마다 한 글자씩 그려져 있다.
-// 밑그림은 Noto Sans KR(OFL 1.1)이다.
+// 밑그림은 주아체(OFL 1.1)를 다듬어 만들었다.
 private const val EmPerCell = 0.8f
 private const val Space = 0.28f
 private const val LineHeight = 1.3f
@@ -149,15 +152,15 @@ private fun DrawScope.stamp(block: Block, letter: Char, center: Offset, color: C
 fun Label(text: String, size: Int = 16, modifier: Modifier = Modifier, color: Color = Ink, align: TextAlign = TextAlign.Center) =
     Drawn(text, size, modifier, align, 0f) { _, write -> write { scope, block, letter, center, _ -> scope.stamp(block, letter, center, color) } }
 
-/** 때리는 장면의 효과음 글자. 진한 테두리와 붓결을 넣고 글자마다 살짝 기울인다. */
+/** 제목과 버튼 글자. 요괴 그림처럼 진한 테두리와 붓결을 넣는다. [playful]이면 글자마다 살짝 기울어진다. */
 @Composable
 fun Lettering(
     text: String, size: Int, modifier: Modifier = Modifier,
-    top: Color = Color(0xFFFFFBEA), bottom: Color = Color(0xFFFFD98A), edge: Color = Color(0xFF2A2145),
+    top: Color = Color(0xFFFFFBEA), bottom: Color = Color(0xFFFFD98A), edge: Color = Color(0xFF2A2145), playful: Boolean = true,
 ) = Drawn(text, size, modifier, TextAlign.Center, 0.12f) { block, write ->
     val thick = block.em * 0.085f
-    fun tilt(count: Int) = sin(count * 2.4f + 0.6f) * 3.2f
-    fun shift(center: Offset, count: Int) = center + Offset(0f, cos(count * 1.9f) * block.em * 0.025f)
+    fun tilt(count: Int) = if (playful) sin(count * 2.4f + 0.6f) * 3.2f else 0f
+    fun shift(center: Offset, count: Int) = if (playful) center + Offset(0f, cos(count * 1.9f) * block.em * 0.025f) else center
     write { scope, b, letter, center, count ->
         val at = shift(center, count)
         scope.rotate(tilt(count), at) {

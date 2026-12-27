@@ -38,6 +38,7 @@ import com.dopanest.app.core.Background
 import com.dopanest.app.core.Confetti
 import com.dopanest.app.core.Gold
 import com.dopanest.app.core.Label
+import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.PetState
 import com.dopanest.app.core.Plate
@@ -104,7 +105,7 @@ private fun Trial(result: WeekResult, onHitWorst: () -> Unit, onReward: () -> Un
             Sign("베스트", BestColor, -4f, Modifier.offset(u * 46, u * 492))
             if (result.worst != null) Sign("워스트", WorstColor, 7f, Modifier.offset(u * 254, u * 492))
         }
-        Title("주간 재판", top = 44.dp, color = Color.White)
+        Title("주간 재판", top = 44.dp)
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().painted(Plate.Sheet, 28.dp).navigationBarsPadding()
@@ -156,7 +157,7 @@ private fun BestReward(pet: PetState, onDone: () -> Unit) {
             Modifier.fillMaxWidth().padding(24.dp, 64.dp, 24.dp, 0.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Label("주간 베스트", 32, color = Color.White)
+            Lettering("주간 베스트", 36)
             Label("한정 아이템 도깨비 감투를 획득했습니다", 18, color = Gold)
             SpeechBubble("봤지? 다 네 덕분이야!", Modifier.fillMaxWidth())
         }

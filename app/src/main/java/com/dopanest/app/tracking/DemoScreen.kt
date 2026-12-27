@@ -21,12 +21,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dopanest.app.core.Blue
+import com.dopanest.app.core.Cream
 import com.dopanest.app.core.DailyRecord
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Page
 import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.Plate
-import com.dopanest.app.core.SubInk
 import com.dopanest.app.core.painted
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -71,7 +71,7 @@ fun DemoScreen(friendCount: Int, onDay: (DailyRecord) -> Unit, onExamples: () ->
         }, Modifier.fillMaxWidth())
         PaintButton("목표 달성한 하루 적용", { onDay(DailyRecord(3 * 60, 0, 8 * 60)) }, Modifier.fillMaxWidth(), main = false)
         PaintButton("주간 리포트 열기", onWeek, Modifier.fillMaxWidth(), main = false)
-        Label(if (friendCount > 0) "현재 친구 ${friendCount}명" else "친구가 있으면 리포트 뒤에 주간 재판이 열립니다", 15, Modifier.fillMaxWidth(), SubInk)
+        Label(if (friendCount > 0) "현재 친구 ${friendCount}명" else "친구가 있으면 리포트 뒤에 주간 재판이 열립니다", 15, Modifier.fillMaxWidth(), Cream)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             PaintButton("예시 친구", onExamples, Modifier.weight(1f), main = false)
             PaintButton("초기화", onReset, Modifier.weight(1f), main = false)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,13 +21,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.dopanest.app.core.Blue
 import com.dopanest.app.core.Card
+import com.dopanest.app.core.Cream
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Page
 import com.dopanest.app.core.PaintButton
 import com.dopanest.app.core.SubInk
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 private const val StepMinutes = 30
 
@@ -53,7 +55,7 @@ fun GoalScreen(goals: Goals, onSave: (Goals) -> Unit) {
     var sleep by rememberSaveable { mutableIntStateOf(goals.sleepMinutes) }
 
     Page("목표 설정") {
-        Label("지키고 싶은 하루 목표를 정하세요\n목표를 지킬수록 요괴가 건강해집니다", 17, Modifier.fillMaxWidth(), SubInk)
+        Label("지키고 싶은 하루 목표를 정하세요\n목표를 지킬수록 요괴가 건강해집니다", 17, Modifier.fillMaxWidth(), Cream)
         Card {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
@@ -66,7 +68,7 @@ fun GoalScreen(goals: Goals, onSave: (Goals) -> Unit) {
         Target("스마트폰 사용", "하루", "이하", phone, usual?.phoneAverage, 60..12 * 60) { phone = it }
         Target("수면", "하루", "이상", sleep, usual?.sleepAverage, 4 * 60..12 * 60) { sleep = it }
         PaintButton("저장", { onSave(Goals(phone, sleep)) }, Modifier.fillMaxWidth())
-        Label("기록은 이 휴대폰에서만 처리하며 외부로 전송하지 않습니다", 14, Modifier.fillMaxWidth(), SubInk)
+        Label("기록은 이 휴대폰에서만 처리하며 외부로 전송하지 않습니다", 15, Modifier.fillMaxWidth(), Cream)
     }
 }
 

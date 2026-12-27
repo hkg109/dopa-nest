@@ -201,7 +201,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, onHit
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = stage.flash.value }.background(Color.White))
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Title("벌칙 시간", top = 44.dp, color = Color.White)
+            Title("벌칙 시간", top = 44.dp)
             SpeechBubble(line, Modifier.padding(34.dp, 12.dp).fillMaxWidth())
         }
         Column(

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +39,7 @@ import com.dopanest.app.core.Blue
 import com.dopanest.app.core.DailyRecord
 import com.dopanest.app.core.Ink
 import com.dopanest.app.core.Label
+import com.dopanest.app.core.Plate
 import com.dopanest.app.core.SubInk
 import com.dopanest.app.core.press
 import java.time.LocalDate
@@ -67,7 +69,7 @@ fun WeekChart(days: List<DayLog>, goal: Int, minutes: (DailyRecord) -> Int) {
         Row(
             Modifier.fillMaxWidth().height(140.dp).drawWithContent {
                 drawContent()
-                drawLine(Color(0xFFD5DCE8), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                drawLine(Plate.White.shade, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                 goalLine(size.height * (1f - goal / top))
             },
         ) {

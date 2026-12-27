@@ -13,10 +13,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -30,31 +31,28 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dopanest.app.R
+import com.dopanest.app.core.Background
 import com.dopanest.app.core.Blue
-import com.dopanest.app.core.Card
 import com.dopanest.app.core.DailyRecord
-import com.dopanest.app.core.Growth
+import com.dopanest.app.core.Fireflies
 import com.dopanest.app.core.Icon
-import androidx.compose.ui.graphics.Color
-import com.dopanest.app.core.Ink
+import com.dopanest.app.core.IconButton
 import com.dopanest.app.core.Label
-import com.dopanest.app.core.Page
+import com.dopanest.app.core.Lettering
+import com.dopanest.app.core.MenuIcon
 import com.dopanest.app.core.PetState
-import com.dopanest.app.core.Plate
 import com.dopanest.app.core.Screen
 import com.dopanest.app.core.ShirtIcon
 import com.dopanest.app.core.SubInk
+import com.dopanest.app.core.aboveTabs
 import com.dopanest.app.core.growthName
 import com.dopanest.app.core.painted
 import com.dopanest.app.core.press
@@ -72,7 +70,7 @@ private const val TalkMillis = 2800L
 /** DP-4 둥지. 내 요괴를 톡 누르면 말하고, 3초 동안 누르면 시연 화면이 열린다. */
 @Composable
 fun NestScreen(
-    myPet: PetState, myName: String, days: Int, today: DailyRecord?, goals: Goals, impulses: Int,
+    myPet: PetState, myName: String, today: DailyRecord?, goals: Goals, impulses: Int,
     onGo: (Screen) -> Unit,
 ) {
     var lineIndex by remember { mutableIntStateOf(0) }
@@ -112,89 +110,59 @@ fun NestScreen(
         scope.launch { squish() }
         Unit
     }
-    Page("$myName 둥지", tabs = true) {
-        TodayCard(today, goals, impulses, Modifier, onOpen = { onGo(Screen.Records) }, onLink = { onGo(Screen.My) })
-        NestPanel(Modifier.height(346.dp)) {
-            NestPet(
-                myPet, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).width(286.dp),
-                talk = line,
-                petModifier = Modifier
-                    .graphicsLayer {
-                        scaleY = bounce.value
-                        scaleX = 2f - bounce.value
-                        translationY = -hop.value * 34.dp.toPx()
-                        transformOrigin = TransformOrigin(0.5f, 0.9f)
-                    }
-                    .semantics {
-                        contentDescription = "내 요괴 $myName"
-                        onClick("말 걸기") { talk(); true }
-                    }
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown()
-                            var released = false
-                            val inTime = withTimeoutOrNull(DemoPressMillis) {
-                                released = waitForUpOrCancellation() != null
-                                true
-                            }
-                            if (inTime == null) openDemo() else if (released) talk()
+    Box(Modifier.fillMaxSize()) {
+        Background(R.drawable.nest_bg)
+        Fireflies()
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 50.dp).size(200.dp, 50.dp).painted(), Alignment.Center) { Lettering("내 둥지", 27) }
+        IconButton(MenuIcon, "내 정보 열기", Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 18.dp)) { onGo(Screen.My) }
+        NestPet(
+            myPet, Modifier.align(Alignment.BottomCenter).aboveTabs().padding(bottom = 22.dp).requiredWidth(400.dp), branch = true,
+            talk = line,
+            petModifier = Modifier
+                .graphicsLayer {
+                    scaleY = bounce.value
+                    scaleX = 2f - bounce.value
+                    translationY = -hop.value * 34.dp.toPx()
+                    transformOrigin = TransformOrigin(0.5f, 0.9f)
+                }
+                .semantics {
+                    contentDescription = "내 요괴 $myName"
+                    onClick("말 걸기") { talk(); true }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        var released = false
+                        val inTime = withTimeoutOrNull(DemoPressMillis) {
+                            released = waitForUpOrCancellation() != null
+                            true
                         }
-                    },
-            )
-            androidx.compose.animation.AnimatedVisibility(
-                talking, Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
-                enter = scaleIn(spring(0.5f, Spring.StiffnessMedium), transformOrigin = TransformOrigin(0.5f, 1f)), exit = fadeOut(tween(200)),
-            ) { SpeechBubble(line, Modifier.width(300.dp)) }
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(12.dp).height(44.dp).press { onGo(Screen.Closet) }.painted(corner = 22.dp).padding(horizontal = 14.dp),
-                Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
-            ) {
-                Icon(ShirtIcon, Modifier.size(19.dp), Blue)
-                Label("꾸미기", 15)
-            }
+                        if (inTime == null) openDemo() else if (released) talk()
+                    }
+                },
+        )
+        TodayCard(
+            today, goals, impulses, Modifier.align(Alignment.TopCenter).padding(20.dp, 114.dp, 20.dp, 0.dp),
+            onOpen = { onGo(Screen.Records) }, onLink = { onGo(Screen.My) },
+        )
+        androidx.compose.animation.AnimatedVisibility(
+            talking, Modifier.align(Alignment.BottomCenter).aboveTabs().padding(bottom = 402.dp),
+            enter = scaleIn(spring(0.5f, Spring.StiffnessMedium), transformOrigin = TransformOrigin(0.5f, 1f)), exit = fadeOut(tween(200)),
+        ) { SpeechBubble(line, Modifier.width(300.dp)) }
+        Column(
+            Modifier.align(Alignment.BottomCenter).aboveTabs().padding(bottom = 14.dp).height(62.dp).painted().padding(horizontal = 26.dp),
+            Arrangement.Center, Alignment.CenterHorizontally,
+        ) {
+            Label(myName, 23)
+            Label(myPet.growthName, 14, color = SubInk)
         }
-        HabitCard(myPet)
-        GrowthCard(myPet, days)
-    }
-}
-
-/** 습관마다 요괴의 다른 부위가 변한다는 것을 보여준다. 말은 단계 0~3 순서다. */
-private val habits = listOf<Triple<String, List<String>, (PetState) -> Int>>(
-    Triple("스마트폰", listOf("눈이 맑고 반짝임", "눈이 조금 피곤함", "눈이 어질어질함", "눈이 화면으로 변함")) { it.eyeStage },
-    Triple("소비", listOf("짐 없이 깔끔함", "짐이 조금 생김", "택배가 쌓임", "택배에 파묻힘")) { it.loadStage },
-    Triple("수면", listOf("몸이 탱탱함", "몸이 조금 지침", "다크서클이 생김", "몸이 흐물흐물해짐")) { it.bodyStage },
-)
-
-@Composable
-private fun HabitCard(pet: PetState) = Card {
-    Label("습관이 만든 변화", 18)
-    habits.forEach { (name, words, stageOf) ->
-        val stage = stageOf(pet)
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Label(name, 16, color = SubInk)
-            Label(words[stage], 16, color = if (stage == 0) Blue else if (stage == 1) Ink else Color(0xFFB8431F))
+        Column(
+            Modifier.align(Alignment.BottomEnd).aboveTabs().padding(end = 16.dp, bottom = 14.dp).size(68.dp, 70.dp)
+                .press { onGo(Screen.Closet) }.painted(corner = 20.dp),
+            Arrangement.Center, Alignment.CenterHorizontally,
+        ) {
+            Icon(ShirtIcon, Modifier.size(32.dp), Blue)
+            Label("꾸미기", 15, Modifier.padding(top = 3.dp))
         }
     }
-}
-
-/** 성장 단계와 다음 단계까지 남은 날 */
-@Composable
-private fun GrowthCard(pet: PetState, days: Int) = Card {
-    val next = Growth.entries.getOrNull(pet.growth + 1)
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Label(pet.growthName, 18)
-        Label(if (days == 0) "오늘 처음 만났습니다" else "함께한 지 ${days}일", 15, color = SubInk)
-    }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
-        Growth.entries.forEach { step ->
-            val until = Growth.entries.getOrNull(step.ordinal + 1)?.fromDay ?: (step.fromDay + 1)
-            val part = ((days + 1f - step.fromDay) / (until - step.fromDay)).coerceIn(0f, 1f)
-            Box(Modifier.weight(1f).height(6.dp).drawBehind {
-                val round = CornerRadius(size.height / 2)
-                drawRoundRect(Plate.Sky.fill, cornerRadius = round)
-                if (part > 0f) drawRoundRect(Blue, size = Size(size.width * part, size.height), cornerRadius = round)
-            })
-        }
-    }
-    Label(if (next == null) "다 자란 요괴입니다" else "${next.label}까지 ${next.fromDay - days}일 남았습니다", 14, color = SubInk, align = TextAlign.Start)
 }

@@ -44,6 +44,17 @@
             </intent-filter>
         </activity>
 
+        <!-- 공유용 그림을 다른 앱에 잠깐 빌려준다. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- DP-12 결제, 배달, 배송 알림을 읽는다. 설정 화면에서 직접 켜야 한다. -->
         <service
             android:name=".tracking.NoticeListener"

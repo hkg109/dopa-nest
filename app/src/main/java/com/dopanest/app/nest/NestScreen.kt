@@ -40,7 +40,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.dopanest.app.BuildConfig
 import com.dopanest.app.R
+import com.dopanest.app.share.ShareOverlay
+import com.dopanest.app.tracking.DayCards
+import com.dopanest.app.tracking.DayLog
+import com.dopanest.app.tracking.TodayPopUp
+import com.dopanest.app.tracking.TracePopUp
 import com.dopanest.app.core.Background
 import com.dopanest.app.core.Blue
 import com.dopanest.app.core.DailyRecord
@@ -65,7 +71,6 @@ import com.dopanest.app.talk.SpeechBubble
 import com.dopanest.app.talk.petLines
 import com.dopanest.app.talk.says
 import com.dopanest.app.tracking.Goals
-import com.dopanest.app.tracking.TodayCard
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,8 +93,12 @@ private const val SulkMillis = 1600L
 @Composable
 fun NestScreen(
     myPet: PetState, myName: String, petLine: String, lines: Map<Cue, String>, greet: Cue?, today: DailyRecord?, goals: Goals, impulses: Int,
-    onGo: (Screen) -> Unit, onTalk: () -> Unit,
+    onGo: (Screen) -> Unit, onTalk: () -> Unit, history: List<DayLog>,
 ) {
+    var detail by remember { mutableStateOf<Int?>(null) }
+    var sharing by remember { mutableStateOf(false) }
+    // 모습이 저장된 마지막 날이 '어제의 흔적'이다.
+    val trace = history.lastOrNull { it.pet != null }
     var lineIndex by remember { mutableIntStateOf(0) }
     var talking by remember { mutableStateOf(false) }
     var talks by remember { mutableIntStateOf(0) }
@@ -155,7 +164,7 @@ fun NestScreen(
         Background(R.drawable.nest_bg)
         Fireflies()
         Box(Modifier.align(Alignment.TopCenter).padding(top = 50.dp).size(200.dp, 50.dp).painted(), Alignment.Center) { Lettering("내 둥지", 27) }
-        PaintButton("시연", { onGo(Screen.Demo) }, Modifier.align(Alignment.TopStart).padding(top = 53.dp, start = 18.dp), main = false, size = 16)
+        PaintButton("공유", { sharing = true }, Modifier.align(Alignment.TopStart).padding(top = 53.dp, start = 18.dp), main = false, size = 16)
         IconButton(MenuIcon, "내 정보 열기", Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 18.dp)) { onGo(Screen.My) }
         NestPet(
             myPet, Modifier.align(Alignment.BottomCenter).aboveTabs().padding(bottom = 22.dp).requiredWidth(400.dp), branch = true,
@@ -180,13 +189,14 @@ fun NestScreen(
                             released = waitForUpOrCancellation() != null
                             true
                         }
-                        if (inTime == null) openDemo() else if (released) talk()
+                        // 시연 화면은 개발용 빌드에서만 열린다.
+                        if (inTime == null) { if (BuildConfig.DEBUG) openDemo() } else if (released) talk()
                     }
                 },
         )
-        TodayCard(
-            today, goals, impulses, Modifier.align(Alignment.TopCenter).padding(20.dp, 114.dp, 20.dp, 0.dp),
-            onOpen = { onGo(Screen.Records) }, onLink = { onGo(Screen.My) },
+        DayCards(
+            trace, today, goals, impulses, Modifier.align(Alignment.TopCenter).padding(16.dp, 114.dp, 16.dp, 0.dp),
+            onTrace = { detail = 0 }, onToday = { if (today == null) onGo(Screen.My) else detail = 1 },
         )
         androidx.compose.animation.AnimatedVisibility(
             talking, Modifier.align(Alignment.BottomCenter).aboveTabs().padding(bottom = 402.dp),
@@ -201,6 +211,10 @@ fun NestScreen(
         }
         SideButton(TalkIcon, "수다", Modifier.align(Alignment.BottomStart).aboveTabs().padding(start = 16.dp, bottom = 14.dp), onTalk)
         SideButton(ShirtIcon, "꾸미기", Modifier.align(Alignment.BottomEnd).aboveTabs().padding(end = 16.dp, bottom = 14.dp)) { onGo(Screen.Closet) }
+        val records = { detail = null; onGo(Screen.Records) }
+        if (detail == 0) TracePopUp(trace, myPet, goals, records) { detail = null }
+        if (detail == 1 && today != null) TodayPopUp(today, goals, impulses, records) { detail = null }
+        if (sharing) ShareOverlay(myPet, myName, trace) { sharing = false }
     }
 }
 

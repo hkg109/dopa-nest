@@ -81,7 +81,7 @@ internal fun AppState.toPreferences(): Preferences = mutablePreferencesOf(
     BornDay to bornDay,
     PhoneGoal to goals.phoneMinutes,
     SleepGoal to goals.sleepMinutes,
-    History to history.joinToString("\n") { "${it.day} ${it.record.phoneMinutes} ${it.record.impulseCount} ${it.record.sleepMinutes}" },
+    History to history.joinToString("\n") { it.toLine() },
     WeekDays to weekDays,
     Impulses to impulses,
     Species to pet.species,
@@ -116,10 +116,7 @@ internal fun Preferences.toAppState(): AppState {
         lastOpen = this[LastOpen] ?: default.lastOpen,
         bornDay = this[BornDay] ?: default.bornDay,
         goals = Goals(this[PhoneGoal] ?: default.goals.phoneMinutes, this[SleepGoal] ?: default.goals.sleepMinutes),
-        history = this[History].orEmpty().lines().filter { it.isNotEmpty() }.map { line ->
-            val (day, phone, impulse, sleep) = line.split(" ")
-            DayLog(day.toLong(), DailyRecord(phone.toInt(), impulse.toInt(), sleep.toInt()))
-        },
+        history = this[History].orEmpty().lines().filter { it.isNotEmpty() }.map(::readLog),
         weekDays = this[WeekDays] ?: default.weekDays,
         impulses = this[Impulses] ?: default.impulses,
         pet = PetState(
@@ -133,5 +130,33 @@ internal fun Preferences.toAppState(): AppState {
             bandage = this[Bandage] ?: default.pet.bandage,
             quirks = Quirk.entries.filter { it.name in this[Quirks].orEmpty() }.toSet(),
         ),
+    )
+}
+
+/** 한 줄에 "날짜 폰 충동 수면"을 적고, 탭 뒤에 그날의 약속, 점수 이동, 칭호, 모습을 덧붙인다. 옛 기록은 앞의 네 칸만 있다. */
+private fun DayLog.toLine(): String {
+    val base = "$day ${record.phoneMinutes} ${record.impulseCount} ${record.sleepMinutes}"
+    val goal = goals?.let { "${it.phoneMinutes} ${it.sleepMinutes}" }.orEmpty()
+    val look = pet?.run {
+        listOf(species, eyeStage, loadStage, bodyStage, bumps, mood, growth, itemId.orEmpty(), quirks.joinToString(",") { it.name }).joinToString(";")
+    }.orEmpty()
+    return listOf(base, goal, moved, title, look).joinToString("\t")
+}
+
+private fun readLog(line: String): DayLog {
+    val part = line.split("\t")
+    val (day, phone, impulse, sleep) = part[0].split(" ")
+    val goal = part.getOrNull(1)?.takeIf { it.isNotEmpty() }?.split(" ")
+    val look = part.getOrNull(4)?.takeIf { it.isNotEmpty() }?.split(";")
+    return DayLog(
+        day.toLong(), DailyRecord(phone.toInt(), impulse.toInt(), sleep.toInt()),
+        goal?.let { Goals(it[0].toInt(), it[1].toInt()) },
+        look?.let { p ->
+            PetState(
+                p[0], p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toInt(), itemId = p[7].ifEmpty { null },
+                mood = p[5].toInt(), growth = p[6].toInt(), quirks = Quirk.entries.filter { it.name in p[8].split(",") }.toSet(),
+            )
+        },
+        part.getOrNull(2)?.toIntOrNull() ?: 0, part.getOrNull(3).orEmpty(),
     )
 }

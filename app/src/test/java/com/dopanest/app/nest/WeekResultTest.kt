@@ -1,5 +1,6 @@
 package com.dopanest.app.nest
 
+import com.dopanest.app.core.Cause
 import com.dopanest.app.core.PetState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,22 +9,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeekResultTest {
-    private fun result(change: Int) = weekResult(Member("me", "땡땡이", PetState("red"), change, isMe = true), exampleFriends)
+    private fun result(change: Int) = weekResult(Member("me", "땡땡이", PetState("red"), change, isMe = true, days = 7), exampleFriends)
 
     @Test
     fun `시연 첫 주에는 내가 워스트, 다음 주에는 베스트다`() {
         val first = result(-30)
         assertTrue(first.worst!!.isMe)
-        assertEquals("반디", first.best.name)
+        assertEquals("반디", first.best!!.name)
         val second = result(60)
-        assertTrue(second.best.isMe)
+        assertTrue(second.best!!.isMe)
         assertEquals("콩이", second.worst!!.name)
     }
 
     @Test
     fun `친구와 점수가 같으면 내가 뽑히지 않는다`() {
         assertFalse(result(0).worst!!.isMe)
-        assertFalse(result(20).best.isMe)
+        assertFalse(result(20).best!!.isMe)
     }
 
     @Test
@@ -45,10 +46,16 @@ class WeekResultTest {
 
     @Test
     fun `내가 뽑히지 않아도 홀림몬이 있고, 벌칙은 내가 먼저 준다`() {
-        val me = Member("me", "땡땡이", PetState("red"), 15, isMe = true)
+        val me = Member("me", "땡땡이", PetState("red"), 15, isMe = true, days = 7)
         val result = weekResult(me, exampleFriends)
-        assertEquals(listOf("반디", "콩이"), listOf(result.best.name, result.worst!!.name))
+        assertEquals(listOf("반디", "콩이"), listOf(result.best!!.name, result.worst!!.name))
         assertEquals(listOf("땡땡이", "먹구", "반디"), hitters(result.worst!!, me, exampleFriends).map { it.name })
         assertEquals(exampleFriends, hitters(me, me, exampleFriends))
+    }
+
+    @Test
+    fun `초대 코드는 주간 기록까지 그대로 돌아온다`() {
+        val friend = Member("abcd2345", "용용이", PetState("blue"), -5, week = 20000, days = 4, weak = Cause.Phone, strong = Cause.Sleep, madeAt = 123)
+        assertEquals(friend, readCode(friend.toCode()))
     }
 }

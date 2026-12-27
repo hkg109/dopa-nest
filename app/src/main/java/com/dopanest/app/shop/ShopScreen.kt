@@ -1,6 +1,5 @@
 package com.dopanest.app.shop
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +47,8 @@ import androidx.compose.ui.unit.dp
 import com.dopanest.app.R
 import com.dopanest.app.core.Background
 import com.dopanest.app.core.Blue
-import com.dopanest.app.core.Cream
-import com.dopanest.app.core.Gold
 import com.dopanest.app.core.Icon
+import com.dopanest.app.core.Ink
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.Lettering
 import com.dopanest.app.core.PaintButton
@@ -73,16 +70,8 @@ fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId
     var charging by remember { mutableStateOf(false) }
     var charged by remember { mutableIntStateOf(0) }
     var bought by remember { mutableIntStateOf(0) }
-    val keeper = remember { Animatable(0f) }
     val shownStars by animateIntAsState(stars, tween(700), label = "별")
     fun has(item: Goods) = if (item.id == UndoId) undoUsed else item.id in owned
-    // 물건을 팔면 상점 도깨비가 신나서 들썩인다.
-    LaunchedEffect(bought) {
-        if (bought > 0) repeat(3) {
-            keeper.animateTo(1f, tween(90))
-            keeper.animateTo(0f, tween(90))
-        }
-    }
 
     Box(Modifier.fillMaxSize()) {
         Background(R.drawable.shop_bg)
@@ -100,10 +89,6 @@ fun ShopScreen(stars: Int, owned: Set<String>, undoUsed: Boolean, onBuy: (itemId
             }
         }
         Box(Modifier.size(390.dp, 306.dp)) {
-            Image(
-                painterResource(R.drawable.shop_top), null,
-                Modifier.fillMaxSize().graphicsLayer { translationY = -keeper.value * 6.dp.toPx() }, contentScale = ContentScale.FillBounds,
-            )
             Lettering("도깨비 시장", 27, Modifier.offset(98.dp, 66.dp).width(162.dp))
             Row(
                 Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 14.dp).press("별 구매") { charging = true }.height(46.dp).painted(corner = 16.dp).padding(horizontal = 12.dp),
@@ -216,12 +201,12 @@ private fun ShelfItem(item: Goods, selected: Boolean, has: Boolean, modifier: Mo
                 rotationZ = if (selected) swing else 0f
             },
         )
-        Label(item.name, 16, Modifier.padding(top = 24.dp), Cream)
+        Label(item.name, 16, Modifier.padding(top = 24.dp), Ink)
         Row(Modifier.height(24.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            if (has) Label("구매 완료", 15, color = Gold)
+            if (has) Label("구매 완료", 15, color = SubInk)
             else {
                 Image(painterResource(R.drawable.shop_star), "별", Modifier.size(17.dp))
-                Label("${item.price}", 17, color = Gold)
+                Label("${item.price}", 17, color = SubInk)
             }
         }
     }

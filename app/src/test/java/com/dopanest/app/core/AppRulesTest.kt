@@ -15,7 +15,9 @@ class AppRulesTest {
 
     @Test
     fun `발표 시연 순서대로 홀림몬이 됐다가 반짝몬이 된다`() {
-        val bad = start.afterDay(badDay, 1)
+        // 시연은 오늘 이후의 날짜로 넘어가므로 하루 기록으로도 재판이 열린다.
+        val today = LocalDate.now().toEpochDay()
+        val bad = start.afterDay(badDay, today)
         assertEquals(PetState("red", 3, 3, 3, mood = 1), bad.pet.copy(quirks = emptySet()))
         assertEquals(6, bad.pet.quirks.size)
         assertEquals(-30, bad.weekChange)
@@ -24,7 +26,7 @@ class AppRulesTest {
         assertEquals(0, hit.weekChange)
         assertFalse("hat" in hit.owned)
 
-        val good = hit.afterDay(goodDay, 1).afterDay(goodDay, 1)
+        val good = hit.afterDay(goodDay, today + 1).afterDay(goodDay, today + 2)
         assertEquals(PetState("red", mood = 4), good.pet)
         assertEquals(60, good.weekChange)
         val best = good.afterWeek()

@@ -5,11 +5,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dopanest.app.hit.DuckId
 import com.dopanest.app.nest.MaxFriends
+import com.dopanest.app.nest.TrialDays
 import com.dopanest.app.nest.Member
 import com.dopanest.app.nest.adding
 import com.dopanest.app.nest.exampleFriends
 import com.dopanest.app.nest.readCode
 import com.dopanest.app.nest.weekResult
+import com.dopanest.app.share.titleOf
 import com.dopanest.app.shop.BestHatId
 import com.dopanest.app.shop.UndoId
 import com.dopanest.app.shop.goods
@@ -31,6 +33,8 @@ import com.dopanest.app.tracking.Notices
 import com.dopanest.app.tracking.Usage
 import com.dopanest.app.tracking.calculateDay
 import com.dopanest.app.tracking.met
+import com.dopanest.app.tracking.strongSpot
+import com.dopanest.app.tracking.weakSpot
 import com.dopanest.app.tracking.with
 import java.time.DayOfWeek.MONDAY
 import java.time.LocalDate
@@ -89,7 +93,17 @@ data class AppState(
     /** 둥지에서 가장 먼저 건넬 말의 상황. 잠깐만 쓰므로 저장하지 않는다. */
     val greet: Cue? = null,
 ) {
-    val me get() = Member(myId, petName, pet, weekChange, isMe = true)
+    val me: Member get() {
+        val week = history.takeLast(weekDays)
+        val monday = LocalDate.ofEpochDay(week.lastOrNull()?.day ?: LocalDate.now().toEpochDay()).with(previousOrSame(MONDAY)).toEpochDay()
+        return Member(
+            myId, petName, pet, weekChange, isMe = true, week = monday, days = weekDays,
+            weak = weakSpot(week), strong = strongSpot(week), madeAt = System.currentTimeMillis() / 60_000,
+        )
+    }
+
+    /** 재판에 필요한 기록 날수. 시연에서는 하루면 열린다. */
+    val trialDays get() = if (demo(LocalDate.now())) 1 else TrialDays
 }
 
 /** 함께 지낸 날수. 시연으로 날짜를 넘기면 그만큼 더 지난 것으로 친다. */
@@ -102,15 +116,17 @@ internal fun AppState.grown(today: LocalDate): AppState = if (!hatched) this els
 internal fun AppState.afterDay(record: DailyRecord, date: Long): AppState {
     val day = calculateDay(score, record, goals)
     val perfect = day.eyeStage + day.loadStage + day.bodyStage == 0
+    val next = pet.copy(
+        eyeStage = day.eyeStage, loadStage = day.loadStage, bodyStage = day.bodyStage,
+        mood = day.mood, bumps = if (perfect) 0 else pet.bumps,
+    ).withQuirks(emptyList(), Random(date))
+    val log = DayLog(date, record, goals, next, day.score - score)
     return copy(
         score = day.score,
         weekChange = weekChange + day.change,
         weekDays = weekDays + 1,
-        history = history.with(DayLog(date, record)),
-        pet = pet.copy(
-            eyeStage = day.eyeStage, loadStage = day.loadStage, bodyStage = day.bodyStage,
-            mood = day.mood, bumps = if (perfect) 0 else pet.bumps,
-        ).withQuirks(emptyList(), Random(date)),
+        history = history.with(log.copy(title = titleOf(log, history.filter { it.day < date }))),
+        pet = next,
         petLine = "",
         lines = emptyMap(),
     )
@@ -157,7 +173,7 @@ private const val MissedDays = 3
 
 /** 한 주를 끝낸다. 내가 베스트면 한정 아이템을 받아 바로 입는다. */
 internal fun AppState.afterWeek(): AppState {
-    val best = friends.isNotEmpty() && weekResult(me, friends).best.isMe
+    val best = friends.isNotEmpty() && weekResult(me, friends, trialDays).best?.isMe == true
     val fresh = pet.copy(bandage = false)
     return copy(
         weekChange = 0,
@@ -292,7 +308,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: TalkFailed) {
                 return@launch
             }
-            change { if (it.history.lastOrNull() == log) it.copy(pet = it.pet.withQuirks(look.quirks, Random(day.toEpochDay())), petLine = look.line, lines = look.lines) else it }
+            change {
+                if (it.history.lastOrNull() != log) return@change it
+                val pet = it.pet.withQuirks(look.quirks, Random(day.toEpochDay()))
+                val history = if (log?.pet == null) it.history else it.history.dropLast(1) + log.copy(pet = pet)
+                it.copy(pet = pet, history = history, petLine = look.line, lines = look.lines)
+            }
         }
     }
 
@@ -354,8 +375,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 발표용 예시 이웃을 부르거나 돌려보낸다. */
     fun toggleExamples() = change { state ->
-        val real = state.friends - exampleFriends.toSet()
+        val real = state.friends.filter { friend -> exampleFriends.none { it.id == friend.id } }
         state.copy(friends = if (real.size < state.friends.size) real else (real + exampleFriends).take(MaxFriends))
+    }
+
+    /** 시연용. 그 성장 단계가 되는 날수만큼 함께 지낸 것으로 친다. */
+    fun showGrowth(stage: Int) = change {
+        val today = maxOf(LocalDate.now().toEpochDay(), (it.history.lastOrNull()?.day ?: 0) + 1)
+        it.copy(bornDay = today - Growth.entries[stage].fromDay, screen = Screen.Nest, greet = Cue.Grown)
     }
 
     fun openChat() {

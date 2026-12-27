@@ -23,10 +23,10 @@ class ReportTest {
     }
 
     @Test
-    fun `두 주만 보관하고 같은 날은 새 기록으로 바꾼다`() {
-        val logs = days(1L..20L, 100, 400).fold(emptyList<DayLog>()) { all, log -> all.with(log) }
-        assertEquals(7L..20L, logs.first().day..logs.last().day)
-        assertEquals(14, logs.with(DayLog(20, DailyRecord(1, 0, 1))).size)
+    fun `한 해만 보관하고 같은 날은 새 기록으로 바꾼다`() {
+        val logs = days(1L..400L, 100, 400).fold(emptyList<DayLog>()) { all, log -> all.with(log) }
+        assertEquals(35L..400L, logs.first().day..logs.last().day)
+        assertEquals(366, logs.with(DayLog(400, DailyRecord(1, 0, 1))).size)
     }
 
     @Test

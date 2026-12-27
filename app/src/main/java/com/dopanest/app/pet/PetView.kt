@@ -56,7 +56,7 @@ import com.dopanest.app.core.worn
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private enum class Part { Wings, Body, Bags, Eyes, Mouth, Neck, Glasses, Ear, Head, Hand, Bump, Tear, Bandage }
+private enum class Part { Wings, Body, Load, Bags, Eyes, Mouth, Neck, Glasses, Ear, Head, Hand, Bump, Tear, Bandage }
 
 /**
  * 부위별 그림을 아래에서 위 순서로 겹쳐 요괴를 그린다. 부위마다 따로 움직여서 살아 있는 것처럼 보인다.
@@ -280,8 +280,8 @@ private fun spot(part: Part, pet: PetState): Spot? {
     val fit = looks(pet.species).fit
     return when (part) {
         Part.Wings -> Spot(0.5f, 0.6f, 0.86f)
-        Part.Neck -> Spot(fit.neckX, fit.neckY, 0.2f)
-        Part.Glasses -> Spot(0.5f, 0.55f, 0.41f)
+        Part.Neck -> Spot(fit.neckX, fit.neckY + 0.03f, 0.16f)
+        Part.Glasses -> Spot(0.5f, fit.brim + 0.13f, 0.30f)
         Part.Ear -> Spot(fit.earX, fit.earY, 0.2f, -16f)
         Part.Head -> pet.worn.find { it in Headwear }?.let(::hat)?.let { (size, down) -> Spot(fit.headX, fit.brim - down * size + 0.02f, size) }
         Part.Hand -> {
@@ -289,7 +289,7 @@ private fun spot(part: Part, pet: PetState): Spot? {
             when {
                 pet.worn.any { it.startsWith("wand") } -> Spot(pawAt(pet, left = false).x + 0.075f, fit.handY - 0.085f, 0.32f)
                 "orb" in pet.worn -> Spot(x, fit.handY - 0.03f, 0.17f)
-                else -> Spot(x, fit.handY - 0.05f, 0.24f)
+                else -> Spot(x, fit.handY - 0.02f, 0.2f)
             }
         }
         Part.Bump -> moved(0.9f, 0.5f, 0.43f, fit.headX, fit.brim - 0.045f)
@@ -299,7 +299,7 @@ private fun spot(part: Part, pet: PetState): Spot? {
     }
 }
 
-private val EyeLine = TransformOrigin(0.5f, 0.547f)
+private val EyeLine = TransformOrigin(0.5f, 0.54f)
 private val Feet = TransformOrigin(0.5f, 0.93f)
 
 /** 작은 요괴도 둥지 밖으로 얼굴이 보이게, 발이 아니라 몸 아래쪽을 기준으로 커진다. */
@@ -334,7 +334,7 @@ private fun PartImage(part: Part, image: Int?, sample: Int, place: Modifier, mov
                 else -> TransformOrigin.Center
             }
             when (part) {
-                Part.Head -> {
+                Part.Head, Part.Load -> {
                     translationY = (e - 1f) * size.height * 1.4f
                     // 바닥에 닿은 뒤 반동은 위로만 튄다.
                     if (e > 1f) translationY = -translationY * 0.5f
@@ -397,7 +397,7 @@ private class Looks(
 )
 
 private val Red = Looks(
-    Fit(0.492f, 0.395f, 0.345f, 0.43f, 0.493f, 0.72f, 0.495f, 0.061f, 0.784f, 0.495f),
+    Fit(0.5f, 0.40f, 0.36f, 0.43f, 0.5f, 0.67f, 0.486f, 0.065f, 0.752f, 0.49f),
     listOf(
         R.drawable.pet_red_body_0_0, R.drawable.pet_red_body_0_1, R.drawable.pet_red_body_0_2,
         R.drawable.pet_red_body_1_0, R.drawable.pet_red_body_1_1, R.drawable.pet_red_body_1_2,
@@ -410,7 +410,7 @@ private val Red = Looks(
 )
 
 private val Green = Looks(
-    Fit(0.548f, 0.385f, 0.37f, 0.405f, 0.488f, 0.715f, 0.489f, 0.0625f, 0.767f, 0.501f),
+    Fit(0.497f, 0.40f, 0.37f, 0.45f, 0.5f, 0.66f, 0.486f, 0.052f, 0.758f, 0.49f),
     listOf(
         R.drawable.pet_green_body_0_0, R.drawable.pet_green_body_0_1, R.drawable.pet_green_body_0_2,
         R.drawable.pet_green_body_1_0, R.drawable.pet_green_body_1_1, R.drawable.pet_green_body_1_2,
@@ -423,7 +423,7 @@ private val Green = Looks(
 )
 
 private val Blue = Looks(
-    Fit(0.548f, 0.425f, 0.37f, 0.445f, 0.492f, 0.735f, 0.492f, 0.056f, 0.812f, 0.502f),
+    Fit(0.504f, 0.43f, 0.38f, 0.48f, 0.5f, 0.68f, 0.508f, 0.058f, 0.775f, 0.505f),
     listOf(
         R.drawable.pet_blue_body_0_0, R.drawable.pet_blue_body_0_1, R.drawable.pet_blue_body_0_2,
         R.drawable.pet_blue_body_1_0, R.drawable.pet_blue_body_1_1, R.drawable.pet_blue_body_1_2,
@@ -460,6 +460,7 @@ private fun petLayers(state: PetState): Map<Part, Int?> {
     return mapOf(
         Part.Wings to item { it == "wings" },
         Part.Body to bodyOf(state),
+        Part.Load to listOf(null, R.drawable.pet_load_1, R.drawable.pet_load_2, R.drawable.pet_load_3)[state.loadStage.coerceIn(0, 3)],
         // 수면 2단계부터 다크서클이 생기고 3단계부터 짙어진다.
         Part.Bags to if (body == 0) null else look.bags[if (body == 1) 0 else 1],
         Part.Eyes to if (body == 3) look.lost[eye] else if (eye == 0 && state.mood < 2 && !fine) look.low else look.eyes[eye],
@@ -470,8 +471,7 @@ private fun petLayers(state: PetState): Map<Part, Int?> {
             else -> look.smile
         },
         Part.Neck to item { it == "bell" },
-        // 튀어나온 눈 위에는 안경이 맞지 않아서 잠깐 벗는다.
-        Part.Glasses to if (eye < 2) item { it == "glasses" } else null,
+        Part.Glasses to item { it == "glasses" },
         Part.Ear to item { it in Pins },
         Part.Head to item { it in Headwear },
         Part.Hand to item { it == "orb" || it.startsWith("wand") || it == "pudding" || it == "cookie" || it == "icecream" },

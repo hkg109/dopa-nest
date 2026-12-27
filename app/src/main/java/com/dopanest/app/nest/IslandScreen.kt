@@ -27,11 +27,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.dopanest.app.R
 import com.dopanest.app.core.Background
-import com.dopanest.app.core.Cream
 import com.dopanest.app.core.Fireflies
-import com.dopanest.app.core.Gold
+import com.dopanest.app.core.Ink
 import com.dopanest.app.core.Label
 import com.dopanest.app.core.PaintButton
+import com.dopanest.app.core.SubInk
 import com.dopanest.app.core.Title
 import com.dopanest.app.core.aboveTabs
 import com.dopanest.app.core.painted
@@ -40,8 +40,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** 섬 위에 둥지가 놓이는 자리. 뒤에 있는 것부터 그리고, 내 둥지는 맨 앞이다. */
-private val spots = listOf(114 to -22, -4 to 24, 231 to 24)
-private val mySpot = 114 to 72
+private val spots = listOf(113 to 2, 1 to 56, 220 to 53)
+private val mySpot = 109 to 100
 
 /** 섬. 나와 친구들의 둥지가 한곳에 모인다. */
 @Composable
@@ -53,10 +53,10 @@ fun IslandScreen(me: Member, friends: List<Member>, onVisit: (Member) -> Unit, o
         Fireflies()
         Title("도깨비 섬")
         Row(Modifier.align(Alignment.TopCenter).padding(top = 116.dp), Arrangement.spacedBy(8.dp)) {
-            Label("도깨비 재판", 18, color = Cream)
-            Label(if (daysLeft == 0) "오늘 밤" else "${daysLeft}일 전", 18, color = Gold)
+            Label("도깨비 재판", 18, color = Ink)
+            Label(if (daysLeft == 0) "오늘 밤" else "${daysLeft}일 전", 18, color = SubInk)
         }
-        Label("매주 일요일 밤 반짝몬과 홀림몬을 선정합니다", 15, Modifier.align(Alignment.TopCenter).padding(top = 142.dp), Cream)
+        Label("매주 일요일 밤 반짝몬과 홀림몬을 선정합니다", 15, Modifier.align(Alignment.TopCenter).padding(top = 142.dp), Ink)
         Box(Modifier.offset(4.dp, 172.dp).size(382.dp, 394.dp).graphicsLayer { translationY = float * 6.dp.toPx() }) {
             Image(painterResource(R.drawable.island_isle), "둥지들이 모인 섬", Modifier.fillMaxSize())
             (friends.zip(spots) + (me to mySpot)).forEach { (member, spot) ->

@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import com.dopanest.app.core.Growth
+import com.dopanest.app.core.PetState
+import com.dopanest.app.core.press
+import com.dopanest.app.pet.PetView
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
@@ -43,6 +49,7 @@ import kotlinx.coroutines.withContext
 fun DemoScreen(
     friendCount: Int, notices: List<Notice>, ai: Boolean,
     onDay: (DailyRecord) -> Unit, onExamples: () -> Unit, onWeek: () -> Unit, onReset: () -> Unit, onDone: () -> Unit,
+    pet: PetState, onGrowth: (stage: Int) -> Unit,
 ) {
     var phone by rememberSaveable { mutableFloatStateOf(7f) }
     var impulse by rememberSaveable { mutableFloatStateOf(3f) }
@@ -84,6 +91,17 @@ fun DemoScreen(
         }, Modifier.fillMaxWidth(), main = false)
         PaintButton("주간 일지 열기", onWeek, Modifier.fillMaxWidth(), main = false)
         Label(if (friendCount > 0) "현재 이웃 ${friendCount}명" else "이웃이 있으면 주간 일지 뒤에 도깨비 재판이 열립니다", 15, Modifier.fillMaxWidth(), Cream)
+        Column(Modifier.fillMaxWidth().painted().padding(12.dp, 14.dp), Arrangement.spacedBy(8.dp)) {
+            Label("성장 단계 비교 (눌러서 적용)", 16, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth()) {
+                Growth.entries.forEachIndexed { stage, growth ->
+                    Column(Modifier.weight(1f).press("${growth.label} 적용") { onGrowth(stage) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        PetView(pet.copy(growth = stage), Modifier.size(84.dp))
+                        Label(growth.label, 14)
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             PaintButton("예시 이웃", onExamples, Modifier.weight(1f), main = false)
             PaintButton("초기화", onReset, Modifier.weight(1f), main = false)

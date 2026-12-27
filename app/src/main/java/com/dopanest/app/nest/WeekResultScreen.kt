@@ -62,12 +62,13 @@ private val WorstColor = Color(0xFFB3271D)
 
 /** DP-8 주간 재판. 7일 점수 변화로 정하지만 숫자는 보여주지 않는다. */
 @Composable
-fun WeekResultScreen(me: Member, friends: List<Member>, bestLine: String?, onHitWorst: (Member) -> Unit, onDone: () -> Unit) {
-    val result = remember { weekResult(me, friends) }
+fun WeekResultScreen(me: Member, friends: List<Member>, bestLine: String?, onHitWorst: (Member) -> Unit, onDone: () -> Unit, minDays: Int = TrialDays) {
+    val result = remember { weekResult(me, friends, minDays) }
     var reward by remember { mutableStateOf(false) }
     // 누가 뽑혔든 홀림몬이 있으면 벌칙 장면까지 보여준다.
     val next = { result.worst?.let(onHitWorst) ?: onDone() }
-    if (reward) BestReward(result.best.pet, bestLine ?: me.pet.says(Cue.Best), if (result.worst != null) "벌칙 주러 가기" else "확인", next)
+    val best = result.best
+    if (reward && best != null) BestReward(best.pet, bestLine ?: me.pet.says(Cue.Best), if (result.worst != null) "벌칙 주러 가기" else "확인", next)
     else Trial(me, result, onReward = { reward = true }, next)
 }
 
@@ -102,13 +103,13 @@ private fun Trial(me: Member, result: WeekResult, onReward: () -> Unit, onNext: 
             },
         )
         if (judged) {
-            Defendant(result.best.pet, u, -24, rise.value)
+            result.best?.let { Defendant(it.pet, u, -24, rise.value) }
             result.worst?.let { Defendant(it.pet, u, 175, rise.value) }
         }
         Image(painterResource(R.drawable.nest_trial_front), null, Modifier.size(u * 390, u * 600))
-        if (judged && result.best.isMe) Confetti()
+        if (judged && result.best?.isMe == true) Confetti()
         if (judged) {
-            Sign("반짝몬", BestColor, -4f, Modifier.offset(u * 46, u * 492))
+            if (result.best != null) Sign("반짝몬", BestColor, -4f, Modifier.offset(u * 46, u * 492))
             if (result.worst != null) Sign("홀림몬", WorstColor, 7f, Modifier.offset(u * 254, u * 492))
         }
         Title("도깨비 재판", top = 44.dp)
@@ -121,17 +122,22 @@ private fun Trial(me: Member, result: WeekResult, onReward: () -> Unit, onNext: 
             if (!judged) {
                 Label("판결을 준비하고 있습니다", 20, Modifier.padding(top = 30.dp))
                 Words("\"${me.pet.says(Cue.Trial)}\"", 17, Modifier.padding(top = 12.dp))
+            } else if (result.best == null) {
+                Label("이번 주 재판은 보류합니다", 22, Modifier.padding(top = 24.dp))
+                Label("같은 주에 ${TrialDays}일 넘게 기록한 식구가\n둘 이상이면 재판이 열립니다", 16, Modifier.padding(top = 10.dp, bottom = 16.dp), SubInk)
+                PaintButton("확인", onNext, Modifier.fillMaxWidth())
             } else {
+                val best = result.best
                 if (result.worst?.isMe == true) Words("\"${me.pet.says(Cue.Worst)}\"", 17, Modifier.padding(bottom = 10.dp))
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
-                    Verdict("반짝몬 ${result.best.name}", result.best.pet.bestReason, BestColor, Modifier.weight(1f))
+                    Verdict("반짝몬 ${best.name}", best.bestReason, BestColor, Modifier.weight(1f))
                     val worst = result.worst
-                    if (worst != null) Verdict("홀림몬 ${worst.name}", worst.pet.worstReason, WorstColor, Modifier.weight(1f))
+                    if (worst != null) Verdict("홀림몬 ${worst.name}", worst.worstReason, WorstColor, Modifier.weight(1f))
                     else Verdict("홀림몬 없음", "모두가 약속을\n지킨 한 주", SubInk, Modifier.weight(1f))
                 }
                 when {
                     result.worst?.isMe == true -> PaintButton("벌칙 받기", onNext, Modifier.fillMaxWidth())
-                    result.best.isMe -> PaintButton("보상 받기", onReward, Modifier.fillMaxWidth())
+                    best.isMe -> PaintButton("보상 받기", onReward, Modifier.fillMaxWidth())
                     else -> PaintButton(if (result.worst != null) "벌칙 주러 가기" else "확인", onNext, Modifier.fillMaxWidth())
                 }
             }

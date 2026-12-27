@@ -128,6 +128,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 impulses = state.impulses,
                 onGo = viewModel::goTo,
                 onTalk = viewModel::openChat,
+                history = state.history,
             )
             Screen.Chat -> ChatScreen(state.pet, state.petName, state.ai, chat, { viewModel.setAi(true) }, viewModel::send, goToNest)
             Screen.Friends -> FriendsScreen(state.me, state.friends, onVisit = { visiting = it }, onAdd = viewModel::addFriend)
@@ -158,6 +159,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 bestLine = state.lines[Cue.Best],
                 onHitWorst = { worst -> viewModel.finishWeek(Screen.Hit, worst.takeUnless { it.isMe }) },
                 onDone = { viewModel.finishWeek(Screen.Nest) },
+                minDays = state.trialDays,
             )
             Screen.Hit -> HitScene(
                 guilty = state.guilty ?: state.me,
@@ -187,6 +189,8 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 onExamples = viewModel::toggleExamples,
                 onWeek = { viewModel.goTo(Screen.Report) },
                 onReset = viewModel::reset,
+                pet = state.pet,
+                onGrowth = viewModel::showGrowth,
                 onDone = goToNest,
             )
         }

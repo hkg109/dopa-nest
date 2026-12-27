@@ -14,7 +14,8 @@ import com.dopanest.app.tracking.DemoScreen
 
 @Composable
 fun DopaNestApp(viewModel: AppViewModel = viewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
+    val state = loaded ?: return // 저장된 값을 읽는 아주 짧은 동안에는 아무것도 그리지 않는다.
     val goToNest = { viewModel.goTo(Screen.Nest) }
 
     BackHandler(enabled = state.screen != Screen.Intro && state.screen != Screen.Nest, onBack = goToNest)

@@ -48,7 +48,7 @@ AI는 저장소 맨 위 폴더에서 실행한다. 그래야 `CLAUDE.md`를 읽�
 | 화면 | Jetpack Compose (BOM 2025.06.01), Material 3 | 들어 있음 |
 | 상태 관리 | ViewModel + StateFlow (Lifecycle 2.9.1) | 들어 있음 |
 | 화면 이동 | `core/AppViewModel.kt`의 `Screen` 값 | 들어 있음 |
-| 저장 | DataStore | DP-11에서 1번이 추가 |
+| 저장 | DataStore 1.1.7 (`core/AppStorage.kt`) | 들어 있음 |
 | 사용 시간, 수면 | UsageStatsManager (안드로이드 기본 기능) | 권한만 등록됨. DP-10에서 구현 |
 | 결제 알림 | NotificationListenerService (안드로이드 기본 기능) | DP-12를 할 때 1번이 등록 |
 | 요괴 | 투명 PNG를 Compose로 겹치기 | 지금은 임시 도형 |

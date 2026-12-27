@@ -127,21 +127,15 @@ private fun Link(name: String, value: String, onClick: () -> Unit) =
 @Composable
 private fun Divider() = Box(Modifier.padding(horizontal = 4.dp).fillMaxWidth().height(2.dp).background(Plate.White.shade))
 
-/** 습관마다 요괴의 다른 부위가 변한다는 것을 보여준다. 말은 단계 0~3 순서다. */
-private val habits = listOf(
-    Triple("스마트폰", listOf("눈이 맑고 반짝임", "눈이 충혈됨", "한쪽 눈이 뿅 튀어나옴", "두 눈이 뿅 튀어나옴"), Cause.Phone),
-    Triple("충동 소비", listOf("깨끗하고 깔끔함", "꼬질꼬질해짐", "날개가 찢어짐", "파리가 꼬임"), Cause.Spend),
-    Triple("수면", listOf("몸이 탱탱함", "다크서클이 생김", "살이 조금 빠짐", "홀쭉하고 초점이 없음"), Cause.Sleep),
-)
-
+/** 습관마다 요괴의 다른 부위가 변한다는 것을 보여준다. */
 @Composable
 private fun HabitCard(pet: PetState) = Card {
     Label("습관이 만든 변화", 18)
-    habits.forEach { (name, words, cause) ->
+    Cause.entries.forEach { cause ->
         val stage = pet.stageOf(cause)
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Label(name, 16, color = SubInk)
-            Label(words[stage], 16, color = if (stage == 0) Blue else if (stage == 1) Ink else Color(0xFFB8431F))
+            Label(habitOf.getValue(cause), 16, color = SubInk)
+            Label(looksOf.getValue(cause)[stage], 16, color = if (stage == 0) Blue else if (stage == 1) Ink else Color(0xFFB8431F))
         }
         pet.quirks.filter { it.cause == cause }.forEach { Label(it.words, 14, Modifier.fillMaxWidth(), SubInk, TextAlign.End) }
     }

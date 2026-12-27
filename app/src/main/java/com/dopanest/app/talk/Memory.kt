@@ -104,9 +104,9 @@ line에는 이 알림을 보고 사용자에게 하는 말을 적는다. 서른 
 
 private val PetState.looks: String
     get() = listOfNotNull(
-        listOf("눈이 맑다", "눈이 충혈됐다", "한쪽 눈이 용수철처럼 튀어나왔다", "두 눈이 다 용수철처럼 튀어나왔다")[eyeStage],
-        listOf(null, "씻지 못해 꼬질꼬질하다", "꼬질꼬질하고 날개가 찢어졌다", "꼬질꼬질하고 날개가 찢어지고 파리가 꼬였다")[loadStage],
-        listOf("푹 자서 몸이 탱탱하다", "다크서클이 생겼다", "다크서클이 짙고 살이 조금 빠졌다", "다크서클이 짙고 홀쭉하게 마르고 눈에 초점이 없다")[bodyStage],
+        listOf("눈이 맑다", "눈이 작아졌다", "눈이 반쯤 감겼다", "눈이 실눈이 되고 입꼬리가 처졌다")[eyeStage],
+        listOf(null, "옆에 택배 상자가 하나 있고 꼬질꼬질하다", "옆에 택배 상자가 두 개 쌓이고 더 꼬질꼬질하다", "옆에 택배 상자가 세 개 쌓이고 꼬질꼬질한 몸에 파리가 꼬였다")[loadStage],
+        listOf("푹 자서 몸이 탱탱하다", "다크서클이 생겼다", "다크서클이 짙고 살이 조금 빠졌다", "다크서클이 짙고 홀쭉하게 마르고 시무룩하다")[bodyStage],
         quirks.joinToString(", ") { it.words }.ifEmpty { null },
         if (bumps > 0) "친구들에게 벌칙을 받아 머리에 혹이 ${bumps}개 났다" else null,
     ).joinToString(", ")
@@ -115,7 +115,7 @@ private val PetState.looks: String
 internal fun AppState.brief(today: LocalDate, details: List<DayDetail>, notices: List<Notice>, opening: String): String = """
 ${pet.voice(petName, persona)}
 
-사용자와 ${daysTogether(today) + 1}일째 함께 산다. 사용자가 폰을 오래 보면 네 눈이, 충동구매를 하면 몸이 꼬질꼬질해지고 날개가, 잠을 못 자면 몸이 망가진다. 지금 앱에서 이야기하고 있다.
+사용자와 ${daysTogether(today) + 1}일째 함께 산다. 사용자가 폰을 오래 보면 네 눈이 감기고, 충동구매를 하면 택배 상자가 쌓이고 몸이 꼬질꼬질해지고, 잠을 못 자면 몸이 망가진다. 지금 앱에서 이야기하고 있다.
 
 지금 네 모습: ${pet.looks}
 

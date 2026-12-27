@@ -10,11 +10,11 @@ import com.dopanest.app.tracking.weakSpot
 private enum class Kind(val titles: List<String>, val phrases: List<String>) {
     Phone(
         listOf("알고리즘의 노예", "무한 스크롤 장인", "배터리의 천적", "화면 속 주민"),
-        listOf("내 눈 못 봤어? 방금까지 여기 있었는데", "눈이 먼저 퇴근했어", "잠깐만, 눈 좀 다시 끼우고"),
+        listOf("나 지금 눈 뜬 거야. 진짜야", "눈이 먼저 퇴근했어", "잠깐만, 눈 좀 뜨고 말할게"),
     ),
     Spend(
         listOf("택배계의 큰손", "결제의 신", "할인에 약한 자", "지갑 다이어트 전문가"),
-        listOf("꼬질꼬질해도 나는 나야", "날개는 잃었지만 웃음은 남았다", "지갑이 가벼우니 나도 가벼워"),
+        listOf("꼬질꼬질해도 나는 나야", "상자는 쌓였지만 웃음은 남았다", "지갑이 가벼우니 나도 가벼워"),
     ),
     Sleep(
         listOf("잠을 잊은 몬스터", "다크서클 수집가", "이불과의 불화", "수면 부채 보유자"),

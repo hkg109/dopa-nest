@@ -6,12 +6,12 @@ import com.dopanest.app.core.PetState
 import com.dopanest.app.core.stageOf
 
 /** 습관마다 변하는 부위와 단계 0~3의 모습 */
-val partOf = mapOf(Cause.Phone to "눈", Cause.Spend to "날개와 몸", Cause.Sleep to "몸")
+val partOf = mapOf(Cause.Phone to "눈", Cause.Spend to "짐과 몸", Cause.Sleep to "몸")
 val habitOf = mapOf(Cause.Phone to "스마트폰", Cause.Spend to "충동 소비", Cause.Sleep to "추정 수면")
 val looksOf = mapOf(
-    Cause.Phone to listOf("눈이 맑고 반짝임", "눈이 충혈됨", "한쪽 눈이 뿅 튀어나옴", "두 눈이 뿅 튀어나옴"),
-    Cause.Spend to listOf("깨끗하고 깔끔함", "꼬질꼬질해짐", "날개가 찢어짐", "파리가 꼬임"),
-    Cause.Sleep to listOf("몸이 탱탱함", "다크서클이 생김", "살이 조금 빠짐", "홀쭉하고 초점이 없음"),
+    Cause.Phone to listOf("눈이 맑고 반짝임", "눈이 작아짐", "눈이 반쯤 감김", "눈이 실눈이 됨"),
+    Cause.Spend to listOf("깨끗하고 깔끔함", "상자 하나에 꼬질함", "상자가 두 개 쌓임", "상자 더미에 파리"),
+    Cause.Sleep to listOf("몸이 탱탱함", "다크서클이 생김", "살이 조금 빠짐", "홀쭉하고 시무룩함"),
 )
 
 /** 한 부위가 왜 이런 모습인지. [gap]은 약속과의 차이, [recover]는 내일 돌아오는 조건이다. */
@@ -46,7 +46,7 @@ fun reasons(log: DayLog, now: Goals): List<Reason> {
 
 private fun recovery(cause: Cause, stage: Int, goals: Goals) = when (cause) {
     Cause.Phone -> "오늘 ${duration(goals.phoneMinutes)} 이하로 쓰면 내일 눈이 " + if (stage == 0) "계속 맑습니다" else "돌아옵니다"
-    Cause.Spend -> "오늘 충동 소비가 없으면 내일 날개가 " + if (stage == 0) "계속 멀쩡합니다" else "돌아옵니다"
+    Cause.Spend -> "오늘 충동 소비가 없으면 내일 몸이 " + if (stage == 0) "계속 깨끗합니다" else "깨끗해집니다"
     Cause.Sleep -> "오늘 밤 ${duration(goals.sleepMinutes)} 이상 자면 몸이 " + if (stage == 0) "계속 탱탱합니다" else "돌아옵니다"
 }
 

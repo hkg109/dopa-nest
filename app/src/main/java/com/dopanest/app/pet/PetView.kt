@@ -135,9 +135,14 @@ private fun LivingPet(state: PetState, sample: Int, talk: Any?) {
                         scaleX *= babyEyes
                         scaleY *= babyEyes
                         if (canBlink && shut.value) alpha = 0f
-                        // 용수철 눈이 까딱까딱 흔들린다
-                        if (state.eyeStage >= 2) translationY += (breath * 0.008f + fast * 0.002f) * size
+                        // 2단계와 3단계 눈 그림이 거의 같아서, 3단계는 실눈으로 가늘게 만든다.
+                        if (state.eyeStage == 3) {
+                            scaleX *= 1.2f
+                            scaleY *= 0.55f
+                        }
                     }
+                    // 초록은 마른 몸 그림이 따로 없어서 폭을 줄인다.
+                    Part.Body -> if (state.species == "green") scaleX *= 1f - 0.05f * (state.bodyStage - 1).coerceAtLeast(0)
                     Part.Mouth -> scaleY *= chew.value * (1f + breath * 0.03f)
                     Part.Head, Part.Ear -> rotationZ += sway * 1.4f
                     Part.Bump -> {
@@ -390,7 +395,7 @@ private fun loadLayer(resources: Resources, id: Int, sample: Int): ImageBitmap =
         .asImageBitmap()
         .also { layerCache.put(id to sample, it) }
 
-/** 한 종족의 그림. [bodies]는 몸 단계(보통, 조금 마름, 많이 마름)마다 깨끗함, 꼬질함, 날개 찢어짐 순서로 있다. [lost]는 초점을 잃은 눈이다. */
+/** 한 종족의 그림. [bodies]는 몸 단계(보통, 조금 마름, 많이 마름)마다 깨끗함, 꼬질함, 더 꼬질함 순서로 있다. [lost]는 잠을 못 잔 눈이다. */
 private class Looks(
     val fit: Fit, val bodies: List<Int>, val eyes: List<Int>, val lost: List<Int>, val low: Int, val shut: Int, val bags: List<Int>,
     val smile: Int, val laugh: Int, val sad: Int, val drool: Int,

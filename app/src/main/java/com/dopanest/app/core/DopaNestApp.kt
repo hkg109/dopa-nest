@@ -46,6 +46,7 @@ import com.dopanest.app.nest.NestScreen
 import com.dopanest.app.nest.VisitScreen
 import com.dopanest.app.nest.WeekResultScreen
 import com.dopanest.app.shop.ClosetScreen
+import com.dopanest.app.share.ShareOverlay
 import com.dopanest.app.shop.ShopScreen
 import com.dopanest.app.talk.ChatScreen
 import com.dopanest.app.talk.Cue
@@ -84,10 +85,11 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
     val goToNest = { viewModel.goTo(Screen.Nest) }
     val nestPet = rememberSteppedPet(state.pet, visible = state.screen == Screen.Nest)
     var visiting by remember { mutableStateOf<Member?>(null) }
+    var sharing by remember { mutableStateOf(false) }
 
     // 아래 탭이 있는 화면은 바닥이 밝아서 내비게이션 버튼을 어둡게 한다.
     val activity = LocalActivity.current
-    val lightBottom = state.screen.hasTabs && visiting == null
+    val lightBottom = state.screen.hasTabs && visiting == null && !sharing
     LaunchedEffect(lightBottom) {
         activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }?.run {
             isAppearanceLightStatusBars = false
@@ -128,6 +130,7 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 impulses = state.impulses,
                 onGo = viewModel::goTo,
                 onTalk = viewModel::openChat,
+                onShare = { sharing = true },
                 history = state.history,
             )
             Screen.Chat -> ChatScreen(state.pet, state.petName, state.ai, chat, { viewModel.setAi(true) }, viewModel::send, goToNest)
@@ -210,6 +213,8 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
             onClose = { visiting = null },
         )
     }
+    // 아래 탭이 버튼을 가리지 않게 탭보다 나중에 그린다.
+    if (sharing) ShareOverlay(nestPet, state.petName, state.history.lastOrNull { it.pet != null }) { sharing = false }
 }
 
 /** 하루가 지나면 눈, 짐, 몸이 한꺼번에 바뀌지 않고 둥지에서 하나씩 차례로 바뀐다. */

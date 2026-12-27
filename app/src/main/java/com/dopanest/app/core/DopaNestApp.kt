@@ -41,6 +41,7 @@ import com.dopanest.app.intro.IntroScreen
 import com.dopanest.app.nest.FriendsScreen
 import com.dopanest.app.nest.IslandScreen
 import com.dopanest.app.nest.Member
+import com.dopanest.app.nest.hitters
 import com.dopanest.app.nest.NestScreen
 import com.dopanest.app.nest.VisitScreen
 import com.dopanest.app.nest.WeekResultScreen
@@ -154,12 +155,12 @@ private fun Screens(viewModel: AppViewModel = viewModel()) {
                 me = state.me,
                 friends = state.friends,
                 bestLine = state.lines[Cue.Best],
-                onHitWorst = { viewModel.finishWeek(Screen.Hit) },
+                onHitWorst = { worst -> viewModel.finishWeek(Screen.Hit, worst.takeUnless { it.isMe }) },
                 onDone = { viewModel.finishWeek(Screen.Nest) },
             )
             Screen.Hit -> HitScene(
-                pet = state.pet,
-                friends = state.friends,
+                guilty = state.guilty ?: state.me,
+                hitters = hitters(state.guilty ?: state.me, state.me, state.friends),
                 ownedToys = state.owned,
                 lines = state.lines,
                 onHit = viewModel::hit,

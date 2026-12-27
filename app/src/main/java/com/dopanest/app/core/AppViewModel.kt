@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
 
 enum class Screen { Intro, Goal, Shop, Friends, Nest, Chat, Island, My, Records, Closet, Report, WeekResult, Hit, Demo }
 
-/** [screen]을 뺀 나머지 값은 폰에 저장된다. 값을 추가하면 AppStorage.kt에도 추가한다. */
+/** [screen], [AppState.guilty], [AppState.today]를 뺀 나머지 값은 폰에 저장된다. 값을 추가하면 AppStorage.kt에도 추가한다. */
 data class AppState(
     val screen: Screen = Screen.Intro,
     val hatched: Boolean = false,
@@ -64,6 +64,8 @@ data class AppState(
     /** 초대 코드에서 나를 알아보는 번호. 부화할 때 만든다. */
     val myId: String = "",
     val friends: List<Member> = emptyList(),
+    /** 벌칙을 받을 이웃. 내가 받으면 비어 있다. 벌칙 화면에서만 쓰므로 저장하지 않는다. */
+    val guilty: Member? = null,
     val stars: Int = 500,
     val owned: Set<String> = setOf(DuckId),
     /** 내부 점수. 화면에 숫자로 보여주지 않는다. */
@@ -294,8 +296,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun finishWeek(next: Screen) {
-        change { it.afterWeek().copy(screen = next) }
+    fun finishWeek(next: Screen, guilty: Member? = null) {
+        change { it.afterWeek().copy(screen = next, guilty = guilty) }
         // 리포트가 월요일에서 멈춰 두었던 나머지 날을 마저 계산한다.
         if (next == Screen.Nest) open()
     }

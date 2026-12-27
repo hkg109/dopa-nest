@@ -100,9 +100,14 @@ private class Stage {
     val word = Animatable(0f)
 }
 
-/** DP-14 때리기. 친구들이 차례로 때린다. [onHit]은 한 번 맞을 때마다, [onDone]은 끝나고 둥지로 갈 때 부른다. */
+/** DP-14 때리기. [guilty]를 나머지 식구 [hitters]가 차례로 때린다. [onHit]은 내 도파몬이 한 번 맞을 때마다, [onDone]은 끝나고 둥지로 갈 때 부른다. */
 @Composable
-fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines: Map<Cue, String>, onHit: () -> Unit, onDone: () -> Unit) {
+fun HitScene(guilty: Member, hitters: List<Member>, ownedToys: Set<String>, lines: Map<Cue, String>, onHit: () -> Unit, onDone: () -> Unit) {
+    // AI가 써 둔 대사는 내 도파몬의 말이라서 이웃이 맞을 때는 쓰지 않는다.
+    val lines = if (guilty.isMe) lines else emptyMap()
+    // 이웃의 혹은 이 화면에서만 보인다. 이웃의 폰에 있는 모습은 바꿀 수 없다.
+    var bumps by remember { mutableIntStateOf(0) }
+    val pet = if (guilty.isMe) guilty.pet else guilty.pet.copy(bumps = maxOf(guilty.pet.bumps, bumps))
     var picked by remember { mutableStateOf(toys[0]) }
     var turn by remember { mutableIntStateOf(-1) }
     var done by remember { mutableStateOf(false) }
@@ -117,7 +122,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines
     DisposableEffect(Unit) { onDispose(sounds::release) }
 
     // 첫 친구의 도구는 직접 고르고, 나머지는 미리 정해둔 도구를 쓴다. 같은 동작이 잇달아 나오지 않게 한다.
-    val turns = friends.zip(listOf(picked, if (picked == toys[1]) toys[2] else toys[1], toys[0]))
+    val turns = hitters.zip(listOf(picked, if (picked == toys[1]) toys[2] else toys[1], toys[0]))
     // 마지막 친구가 가장 세게 때린다.
     val powers = Powers.takeLast(turns.size)
 
@@ -130,7 +135,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines
             stage.hit(
                 powers[i], toy,
                 onImpact = {
-                    currentOnHit()
+                    if (guilty.isMe) currentOnHit() else bumps++
                     bursts++
                     sounds.play(toy, 1.15f - powers[i] * 0.15f)
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -150,7 +155,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines
                 },
             )
         }
-        line = lines[Cue.After] ?: "너 때문에 맞았잖아! 그래도 나, 너 없이는 못 살아."
+        line = lines[Cue.After] ?: if (guilty.isMe) "너 때문에 맞았잖아! 그래도 나, 너 없이는 못 살아." else "두고 봐! 다음 주에는 내가 반짝몬이야!"
         done = true
     }
 
@@ -214,7 +219,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines
             verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (!started) {
-                Label("${friends[0].name} 도구 선택", 18)
+                Label("${hitters[0].name} 도구 선택", 18)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     toys.forEach { toy ->
                         ToyCard(toy, picked == toy, toy == toys[0] || toy.id in ownedToys, Modifier.weight(1f)) { picked = toy }
@@ -222,7 +227,7 @@ fun HitScene(pet: PetState, friends: List<Member>, ownedToys: Set<String>, lines
                 }
                 PaintButton("시작", { turn = 0 }, Modifier.fillMaxWidth())
             } else {
-                Label(if (done) "하루 약속을 모두 지키면 혹이 사라집니다" else "이웃들이 차례로 벌칙을 줍니다", 17)
+                Label(if (!done) "${guilty.name} 벌칙을 받는 중입니다" else if (guilty.isMe) "하루 약속을 모두 지키면 혹이 사라집니다" else "이번 주 벌칙이 끝났습니다", 17)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     turns.forEachIndexed { i, (friend, toy) ->
                         TurnCard(friend, toy, if (done || i < turn) "완료" else if (i == turn) "진행 중" else "대기", !done && i == turn, Modifier.weight(1f))

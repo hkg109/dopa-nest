@@ -59,14 +59,17 @@ private val WorstColor = Color(0xFFB3271D)
 
 /** DP-8 주간 재판. 7일 점수 변화로 정하지만 숫자는 보여주지 않는다. */
 @Composable
-fun WeekResultScreen(me: Member, friends: List<Member>, bestLine: String?, onHitWorst: () -> Unit, onDone: () -> Unit) {
+fun WeekResultScreen(me: Member, friends: List<Member>, bestLine: String?, onHitWorst: (Member) -> Unit, onDone: () -> Unit) {
     val result = remember { weekResult(me, friends) }
     var reward by remember { mutableStateOf(false) }
-    if (reward) BestReward(result.best.pet, bestLine ?: "봤지? 다 네 덕분이야!", onDone) else Trial(result, onHitWorst, onReward = { reward = true }, onDone)
+    // 누가 뽑혔든 홀림몬이 있으면 벌칙 장면까지 보여준다.
+    val next = { result.worst?.let(onHitWorst) ?: onDone() }
+    if (reward) BestReward(result.best.pet, bestLine ?: "봤지? 다 네 덕분이야!", if (result.worst != null) "벌칙 주러 가기" else "확인", next)
+    else Trial(result, onReward = { reward = true }, next)
 }
 
 @Composable
-private fun Trial(result: WeekResult, onHitWorst: () -> Unit, onReward: () -> Unit, onDone: () -> Unit) {
+private fun Trial(result: WeekResult, onReward: () -> Unit, onNext: () -> Unit) {
     var judged by remember { mutableStateOf(false) }
     val rise = remember { Animatable(1f) }
     val bang = remember { Animatable(0f) }
@@ -122,9 +125,9 @@ private fun Trial(result: WeekResult, onHitWorst: () -> Unit, onReward: () -> Un
                     else Verdict("홀림몬 없음", "모두가 약속을\n지킨 한 주", SubInk, Modifier.weight(1f))
                 }
                 when {
-                    result.worst?.isMe == true -> PaintButton("벌칙 받기", onHitWorst, Modifier.fillMaxWidth())
+                    result.worst?.isMe == true -> PaintButton("벌칙 받기", onNext, Modifier.fillMaxWidth())
                     result.best.isMe -> PaintButton("보상 받기", onReward, Modifier.fillMaxWidth())
-                    else -> PaintButton("확인", onDone, Modifier.fillMaxWidth())
+                    else -> PaintButton(if (result.worst != null) "벌칙 주러 가기" else "확인", onNext, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -148,7 +151,7 @@ private fun Verdict(title: String, reason: String, color: Color, modifier: Modif
     }
 
 @Composable
-private fun BestReward(pet: PetState, line: String, onDone: () -> Unit) {
+private fun BestReward(pet: PetState, line: String, button: String, onNext: () -> Unit) {
     val pop = remember { Animatable(0.4f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
     Box(Modifier.fillMaxSize()) {
@@ -167,6 +170,6 @@ private fun BestReward(pet: PetState, line: String, onDone: () -> Unit) {
                 .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
         )
         Confetti()
-        PaintButton("확인", onDone, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp, 18.dp).fillMaxWidth())
+        PaintButton(button, onNext, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp, 18.dp).fillMaxWidth())
     }
 }

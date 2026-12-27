@@ -42,4 +42,13 @@ class WeekResultTest {
         assertNull(readCode(exampleFriends[0].copy(pet = PetState("green", eyeStage = 9)).toCode()))
         assertNull(readCode(exampleFriends[0].copy(name = "아홉글자가넘는이름").toCode()))
     }
+
+    @Test
+    fun `내가 뽑히지 않아도 홀림몬이 있고, 벌칙은 내가 먼저 준다`() {
+        val me = Member("me", "땡땡이", PetState("red"), 15, isMe = true)
+        val result = weekResult(me, exampleFriends)
+        assertEquals(listOf("반디", "콩이"), listOf(result.best.name, result.worst!!.name))
+        assertEquals(listOf("땡땡이", "먹구", "반디"), hitters(result.worst!!, me, exampleFriends).map { it.name })
+        assertEquals(exampleFriends, hitters(me, me, exampleFriends))
+    }
 }

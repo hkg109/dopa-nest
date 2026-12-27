@@ -32,6 +32,9 @@ fun weekResult(me: Member, friends: List<Member>): WeekResult {
     return WeekResult(best, worst?.let { it.copy(pet = it.pet.shabby()) })
 }
 
+/** 벌칙을 주는 식구들. 이웃이 홀림몬이면 내가 가장 먼저 때린다. */
+fun hitters(guilty: Member, me: Member, friends: List<Member>): List<Member> = (listOf(me) + friends).filter { it.id != guilty.id }
+
 /** 지금 모습이 멀쩡한 도파몬이 홀림몬으로 뽑히면, 이유가 보이도록 꼬질꼬질하게 만든다. */
 private fun PetState.shabby() = if (maxOf(eyeStage, loadStage, bodyStage) > 0) this else copy(loadStage = 2)
 
